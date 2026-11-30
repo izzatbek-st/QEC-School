@@ -16,6 +16,7 @@ const LessonViewer = () => {
   const [isCompleting, setIsCompleting] = useState(false);
   const [lockedModal, setLockedModal] = useState({ isOpen: false, title: '', reason: '' });
   const [completionSuccess, setCompletionSuccess] = useState(false);
+  const [isTopicsModalOpen, setIsTopicsModalOpen] = useState(false);
 
   const fetchTopics = () => {
     return apiFetch(`${API_URL}/blocks/${id}/topics`)
@@ -38,6 +39,17 @@ const LessonViewer = () => {
   useEffect(() => {
     setCompletionSuccess(false);
   }, [activeIndex]);
+
+  useEffect(() => {
+    if (!isTopicsModalOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsTopicsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isTopicsModalOpen]);
 
   if (loading) {
     return <LoadingScreen message="Dars va test ma'lumotlari yuklanmoqda..." />;
@@ -128,6 +140,7 @@ const LessonViewer = () => {
 
   const handleSelectTopic = (index) => {
     const targetTopic = topics[index];
+    setIsTopicsModalOpen(false);
     if (targetTopic?.is_locked) {
       setLockedModal({
         isOpen: true,
@@ -139,6 +152,74 @@ const LessonViewer = () => {
     setActiveIndex(index);
   };
 
+  const renderTopicItems = () =>
+    topics.map((topic, index) => (
+      <button
+        key={topic.id}
+        type="button"
+        onClick={() => handleSelectTopic(index)}
+        className={`w-full text-left p-3 rounded-xl transition ${
+          topic.is_locked
+            ? 'opacity-70 hover:opacity-100 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 border border-transparent cursor-pointer'
+            : activeIndex === index
+              ? 'bg-indigo-50 dark:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800 shadow-sm'
+              : 'hover:bg-gray-50 dark:hover:bg-gray-800 border border-transparent'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <span className={`flex items-center justify-center shrink-0 w-7 h-7 rounded-full text-xs font-bold transition-colors ${
+            topic.is_locked
+              ? 'bg-amber-100/70 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+              : activeIndex === index
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                : topic.completed
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
+          }`}>
+            {topic.is_locked ? (
+              <i className="fa-solid fa-lock text-[10px]"></i>
+            ) : topic.completed ? (
+              <i className="fa-solid fa-check text-xs"></i>
+            ) : (
+              index + 1
+            )}
+          </span>
+          <div className="flex-1 mt-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+              {topic.is_locked ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                  Qulflangan
+                </span>
+              ) : topic.item_type === 'quiz' ? (
+                topic.completed ? (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                    Topshirildi
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                    Test ({topic.passing_score ?? 70}%)
+                  </span>
+                )
+              ) : topic.completed ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  O'qildi
+                </span>
+              ) : null}
+            </div>
+            <p className={`text-sm font-medium line-clamp-2 ${
+              topic.is_locked
+                ? 'text-gray-400 dark:text-gray-500'
+                : activeIndex === index
+                  ? 'text-indigo-900 dark:text-indigo-200 font-bold'
+                  : 'text-gray-700 dark:text-gray-300'
+            }`}>
+              {topic.title}
+            </p>
+          </div>
+        </div>
+      </button>
+    ));
+
   const videoMeta = getVideoMeta(activeTopic.video_url);
 
   return (
@@ -146,29 +227,45 @@ const LessonViewer = () => {
       {/* Left side: Main Content */}
       <div className="flex-1 space-y-6 min-w-0">
         {/* Top Navigation Bar */}
-        <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-2xl p-4 flex items-center justify-between shadow-lg shadow-gray-200 dark:shadow-gray-900/10 border border-gray-100 dark:border-gray-800">
-          <h1 className="text-xl font-bold font-sans tracking-tight truncate mr-4 flex items-center gap-2">
-            <span className="text-indigo-600 dark:text-indigo-400 mr-1">{activeIndex + 1}.</span>
-            {activeTopic.item_type === 'quiz' ? (
-              <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-md shrink-0 flex items-center gap-1">
-                <i className="fa-solid fa-check-double"></i>Test
+        <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg shadow-gray-200 dark:shadow-gray-900/10 border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h1 className="text-base sm:text-xl font-bold font-sans tracking-tight truncate flex items-center gap-2 min-w-0">
+              <span className="text-indigo-600 dark:text-indigo-400 shrink-0">{activeIndex + 1}.</span>
+              {activeTopic.item_type === 'quiz' ? (
+                <span className="bg-green-100 text-green-700 text-xs px-2 py-0.5 sm:py-1 rounded-md shrink-0 flex items-center gap-1">
+                  <i className="fa-solid fa-check-double"></i>Test
+                </span>
+              ) : null}
+              {activeTopic.is_locked ? (
+                <span className="bg-amber-100 text-amber-700 text-xs px-2 py-0.5 sm:py-1 rounded-md shrink-0 flex items-center gap-1">
+                  <i className="fa-solid fa-lock text-[10px]"></i>Qulflangan
+                </span>
+              ) : null}
+              <span className="truncate">{activeTopic.title}</span>
+            </h1>
+
+            <button
+              type="button"
+              onClick={() => setIsTopicsModalOpen(true)}
+              aria-label="Mavzular ro'yxati"
+              aria-expanded={isTopicsModalOpen}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold shrink-0 transition active:scale-95"
+            >
+              <i className="fa-solid fa-list-ul" aria-hidden="true"></i>
+              <span>Mavzular</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-gray-900/70 text-[10px]">
+                {activeIndex + 1}/{topics.length}
               </span>
-            ) : null}
-            {activeTopic.is_locked ? (
-              <span className="bg-amber-100 text-amber-700 text-xs px-2 py-1 rounded-md shrink-0 flex items-center gap-1">
-                <i className="fa-solid fa-lock text-[10px]"></i>Qulflangan
-              </span>
-            ) : null}
-            <span className="truncate">{activeTopic.title}</span>
-          </h1>
+            </button>
+          </div>
           
-          <div className="flex items-center space-x-2 sm:space-x-4 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-2 sm:space-x-2 shrink-0">
             <button 
               onClick={handlePrevLesson}
               disabled={activeIndex === 0}
-              className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-sm font-medium transition flex items-center"
+              className="flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-xs sm:text-sm font-medium transition flex items-center"
             >
-              <i className="fa-solid fa-angle-left mr-2"></i> Oldingi dars
+              <i className="fa-solid fa-angle-left mr-1.5 sm:mr-2"></i> Oldingi dars
             </button>
             
             <Link to="/database" className="hidden sm:flex px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl text-sm font-medium transition items-center">
@@ -178,7 +275,7 @@ const LessonViewer = () => {
             <button 
               onClick={handleNextLesson}
               disabled={activeIndex === topics.length - 1}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-1.5 active:scale-95 ${
+              className={`flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 active:scale-95 ${
                 activeIndex === topics.length - 1
                   ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-500'
                   : (activeTopic.item_type !== 'quiz' && !activeTopic.completed)
@@ -421,79 +518,56 @@ const LessonViewer = () => {
         </div>
       </div>
 
-      {/* Right side: Topics Playlist Sidebar */}
-      <div className="w-full lg:w-80 shrink-0">
+      {/* Desktop Right side: Topics Playlist Sidebar */}
+      <div className="hidden lg:block lg:w-80 shrink-0">
         <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl shadow-gray-200 dark:shadow-gray-900/10 border border-gray-100 dark:border-gray-800 p-4 sticky top-6">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 px-2">Mavzular ro'yxati</h3>
           <div className="space-y-2 max-h-[calc(100vh-140px)] overflow-y-auto pr-2 custom-scrollbar">
-            {topics.map((topic, index) => (
-              <button 
-                key={topic.id}
-                onClick={() => handleSelectTopic(index)}
-                className={`w-full text-left p-3 rounded-xl transition ${
-                  topic.is_locked
-                    ? 'opacity-70 hover:opacity-100 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 border border-transparent cursor-pointer'
-                    : activeIndex === index 
-                      ? 'bg-indigo-50 dark:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800 shadow-sm' 
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-800 border border-transparent'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <span className={`flex items-center justify-center shrink-0 w-7 h-7 rounded-full text-xs font-bold transition-colors ${
-                    topic.is_locked
-                      ? 'bg-amber-100/70 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-                      : activeIndex === index 
-                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' 
-                        : topic.completed 
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                  }`}>
-                    {topic.is_locked ? (
-                      <i className="fa-solid fa-lock text-[10px]"></i>
-                    ) : topic.completed ? (
-                      <i className="fa-solid fa-check text-xs"></i>
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <div className="flex-1 mt-0.5 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                      {topic.is_locked ? (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
-                          Qulflangan
-                        </span>
-                      ) : topic.item_type === 'quiz' ? (
-                        topic.completed ? (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                            Topshirildi
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                            Test ({topic.passing_score ?? 70}%)
-                          </span>
-                        )
-                      ) : topic.completed ? (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                          O'qildi
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className={`text-sm font-medium line-clamp-2 ${
-                      topic.is_locked
-                        ? 'text-gray-400 dark:text-gray-500'
-                        : activeIndex === index 
-                          ? 'text-indigo-900 dark:text-indigo-200 font-bold' 
-                          : 'text-gray-700 dark:text-gray-300'
-                    }`}>
-                      {topic.title}
-                    </p>
-                  </div>
-                </div>
-              </button>
-            ))}
+            {renderTopicItems()}
           </div>
         </div>
       </div>
+
+      {/* Mobile Topics List Popup Modal */}
+      {isTopicsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden bg-black/55 backdrop-blur-xs flex items-start justify-center p-4 pt-16 animate-in fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsTopicsModalOpen(false);
+          }}
+          role="presentation"
+        >
+          <div
+            className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-sm max-h-[75vh] flex flex-col shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-topics-modal-title"
+          >
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <i className="fa-solid fa-list-ul text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
+                <h3 id="mobile-topics-modal-title" className="text-base font-bold text-gray-900 dark:text-white truncate">
+                  Mavzular ro'yxati
+                </h3>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                  {topics.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTopicsModalOpen(false)}
+                className="w-8 h-8 rounded-lg text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center transition"
+                aria-label="Yopish"
+              >
+                <i className="fa-solid fa-xmark text-base" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div className="p-3 space-y-2 overflow-y-auto custom-scrollbar">
+              {renderTopicItems()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* LOCKED TOPIC MODAL / ALERT */}
       {lockedModal.isOpen && (
