@@ -310,7 +310,7 @@ const LessonViewer = () => {
         </div>
 
         {/* Main Content Area */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-xl shadow-gray-200 dark:shadow-gray-900/10 min-h-[600px] border border-gray-100 dark:border-gray-800">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl p-3 sm:p-6 shadow-xl shadow-gray-200 dark:shadow-gray-900/10 min-h-[600px] border border-gray-100 dark:border-gray-800">
           {activeTopic.is_locked ? (
             <div className="py-20 px-4 text-center max-w-lg mx-auto space-y-4">
               <div className="w-16 h-16 rounded-3xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-3xl mx-auto shadow-sm">
@@ -369,31 +369,31 @@ const LessonViewer = () => {
               )}
 
               {/* Lesson Markdown Content or Quiz */}
-              <div className="mt-8">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 pb-4 border-b border-gray-200 dark:border-gray-800">
+              <div className="mt-4 sm:mt-8">
+                <h2 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white mb-4 sm:mb-6 pb-3 sm:pb-4 border-b border-gray-200 dark:border-gray-800">
                   {activeTopic.title}
                 </h2>
                 
                 {activeTopic.item_type === 'quiz' ? (
-                  <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 shadow-sm max-w-3xl mx-auto">
-                    <div className="mb-6 flex items-center justify-between gap-4 flex-wrap">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl shrink-0">
+                  <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-3 sm:p-6 shadow-sm max-w-3xl mx-auto">
+                    <div className="mb-4 sm:mb-6 flex items-center justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-base sm:text-xl shrink-0">
                           <i className="fa-solid fa-clipboard-question"></i>
                         </div>
                         <div>
-                          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Bilimni tekshirish</h3>
+                          <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Bilimni tekshirish</h3>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
                             O'tish chegarasi: <strong className="text-indigo-600 dark:text-indigo-400 font-bold">{activeTopic.passing_score ?? 70}%</strong>
                           </p>
                         </div>
                       </div>
-                      <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                      <span className="text-xs font-semibold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                         <i className="fa-solid fa-bullseye mr-1.5"></i>Minimal: {activeTopic.passing_score ?? 70}%
                       </span>
                     </div>
                       
-                    <div className="space-y-8">
+                    <div className="space-y-4 sm:space-y-8">
                       {(() => {
                         try {
                           let qDataList = [];

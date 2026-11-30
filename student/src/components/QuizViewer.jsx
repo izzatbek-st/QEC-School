@@ -168,61 +168,61 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
 
       {/* RESULT OVERVIEW BANNER */}
       {showResult && (
-        <div className={`p-6 rounded-3xl text-white shadow-xl space-y-5 ${
+        <div className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl text-white shadow-xl space-y-4 sm:space-y-5 ${
           isPassed 
             ? 'bg-gradient-to-br from-emerald-950 via-teal-900 to-indigo-950 shadow-emerald-950/20' 
             : 'bg-gradient-to-br from-rose-950 via-red-900 to-slate-900 shadow-rose-950/20'
         }`}>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-4 sm:pb-5">
             <div>
               {isPassed ? (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 inline-flex items-center gap-1.5 mb-2">
+                <span className="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 inline-flex items-center gap-1.5 mb-2">
                   <i className="fa-solid fa-circle-check"></i> Testdan o'tdingiz (O'tish bali: {reqPassingScore}%)
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 inline-flex items-center gap-1.5 mb-2">
+                <span className="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-rose-500/30 text-rose-200 border border-rose-400/40 inline-flex items-center gap-1.5 mb-2">
                   <i className="fa-solid fa-triangle-exclamation"></i> O'tolmadingiz (O'tish bali: {reqPassingScore}%)
                 </span>
               )}
-              <h3 className="text-2xl font-black tracking-tight">
+              <h3 className="text-lg sm:text-2xl font-black tracking-tight">
                 {isPassed ? "Tabriklaymiz! Testdan muvaffaqiyatli o'tdingiz" : "Test natijasi: Yetarli emas"}
               </h3>
-              <p className="text-sm text-white/80 mt-1 max-w-xl">
+              <p className="text-xs sm:text-sm text-white/80 mt-1 max-w-xl">
                 {isPassed 
                   ? `Siz ${percentage}% to'pladingiz (o'tish bali: ${reqPassingScore}%). Keyingi mavzular muvaffaqiyatli ochildi!` 
                   : `Keyingi yangi mavzularga o'tish uchun kamida ${reqPassingScore}% to'plash talab etiladi. Siz ${percentage}% to'pladingiz, shu sababli keyingi mavzular qulflangan.`}
               </p>
             </div>
 
-            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/10 shrink-0">
-              <div className="text-right">
-                <span className="text-xs text-white/70 uppercase tracking-wider block font-semibold">To'plangan ball</span>
-                <span className="text-2xl font-black">{correct} / {total}</span>
+            <div className="flex items-center justify-between sm:justify-start gap-4 bg-white/10 backdrop-blur-md px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl border border-white/10 shrink-0">
+              <div className="text-left sm:text-right">
+                <span className="text-[10px] sm:text-xs text-white/70 uppercase tracking-wider block font-semibold">To'plangan ball</span>
+                <span className="text-xl sm:text-2xl font-black">{correct} / {total}</span>
               </div>
-              <div className="w-px h-10 bg-white/20"></div>
-              <div className={`text-3xl font-black ${isPassed ? 'text-emerald-300' : 'text-amber-300'}`}>
+              <div className="w-px h-8 sm:h-10 bg-white/20"></div>
+              <div className={`text-2xl sm:text-3xl font-black ${isPassed ? 'text-emerald-300' : 'text-amber-300'}`}>
                 {percentage}%
               </div>
             </div>
           </div>
 
           {/* STATS BADGES */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
-              <span className="text-xs text-white/70 block font-medium">Jami savollar</span>
-              <span className="text-xl font-bold">{total} ta</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            <div className="p-2.5 sm:p-3 bg-white/10 rounded-xl sm:rounded-2xl border border-white/10">
+              <span className="text-[11px] sm:text-xs text-white/70 block font-medium">Jami savollar</span>
+              <span className="text-base sm:text-xl font-bold">{total} ta</span>
             </div>
-            <div className="p-3 bg-emerald-500/20 rounded-2xl border border-emerald-400/30">
-              <span className="text-xs text-emerald-200 block font-medium">To'g'ri javoblar</span>
-              <span className="text-xl font-bold text-emerald-300">{correct} ta</span>
+            <div className="p-2.5 sm:p-3 bg-emerald-500/20 rounded-xl sm:rounded-2xl border border-emerald-400/30">
+              <span className="text-[11px] sm:text-xs text-emerald-200 block font-medium">To'g'ri javoblar</span>
+              <span className="text-base sm:text-xl font-bold text-emerald-300">{correct} ta</span>
             </div>
-            <div className="p-3 bg-rose-500/20 rounded-2xl border border-rose-400/30">
-              <span className="text-xs text-rose-200 block font-medium">Xato javoblar</span>
-              <span className="text-xl font-bold text-rose-300">{incorrect} ta</span>
+            <div className="p-2.5 sm:p-3 bg-rose-500/20 rounded-xl sm:rounded-2xl border border-rose-400/30">
+              <span className="text-[11px] sm:text-xs text-rose-200 block font-medium">Xato javoblar</span>
+              <span className="text-base sm:text-xl font-bold text-rose-300">{incorrect} ta</span>
             </div>
-            <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
-              <span className="text-xs text-white/70 block font-medium">O'tish chegarasi</span>
-              <span className="text-xl font-bold">{reqPassingScore}%</span>
+            <div className="p-2.5 sm:p-3 bg-white/10 rounded-xl sm:rounded-2xl border border-white/10">
+              <span className="text-[11px] sm:text-xs text-white/70 block font-medium">O'tish chegarasi</span>
+              <span className="text-base sm:text-xl font-bold">{reqPassingScore}%</span>
             </div>
           </div>
 
@@ -320,11 +320,11 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
       )}
 
       {/* QUESTIONS RENDER */}
-      <div className="space-y-8">
+      <div className="space-y-4 sm:space-y-6">
         {displayQuestions.length === 0 ? (
-          <div className="p-8 text-center bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+          <div className="p-6 sm:p-8 text-center bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
             <i className="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i>
-            <h4 className="font-bold text-gray-800 dark:text-gray-200">
+            <h4 className="font-bold text-gray-800 dark:text-gray-200 text-sm sm:text-base">
               {filter === 'wrong' ? 'Xato javoblar yo\'q! Hammasi to\'g\'ri yechilgan.' : 'Savollar topilmadi.'}
             </h4>
           </div>
@@ -337,7 +337,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
             return (
               <div 
                 key={q.id || qIndex} 
-                className={`p-6 rounded-2xl border transition-all ${
+                className={`p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border transition-all ${
                   showResult
                     ? isCorrect
                       ? 'border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-gray-800/80 shadow-sm'
@@ -346,24 +346,24 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 }`}
               >
                 {/* QUESTION HEADER WITH STATUS */}
-                <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-                  <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-400 uppercase tracking-wider">
                     Savol #{qIndex + 1}
                   </span>
                   {showResult && (
                     isCorrect ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800">
+                      <span className="px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 flex items-center gap-1 border border-emerald-200 dark:border-emerald-800">
                         <i className="fa-solid fa-check"></i> To'g'ri javob
                       </span>
                     ) : (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 flex items-center gap-1.5 border border-rose-200 dark:border-rose-800">
+                      <span className="px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 flex items-center gap-1 border border-rose-200 dark:border-rose-800">
                         <i className="fa-solid fa-xmark"></i> Xato javob
                       </span>
                     )
                   )}
                 </div>
 
-                <h4 className="font-bold text-gray-900 dark:text-white text-lg flex items-start gap-2 mb-4 leading-relaxed">
+                <h4 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base flex items-start gap-2 mb-3 sm:mb-4 leading-relaxed break-words">
                   <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.question || '') }}></span>
                 </h4>
 
@@ -408,37 +408,37 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                       return (
                         <label 
                           key={opt.id} 
-                          className={`flex items-center justify-between gap-4 p-4 rounded-xl border transition-all ${
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl border transition-all text-xs sm:text-sm ${
                             showResult ? 'cursor-default' : 'cursor-pointer'
                           } ${borderClass}`}
                         >
-                          <div className="flex items-center gap-4 flex-1 min-w-0">
-                            <div className="shrink-0 flex items-center justify-center">
+                          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3.5 flex-1 min-w-0">
+                            <div className="shrink-0 flex items-center justify-center mt-0.5 sm:mt-0">
                               {type === 'multiple_choice' || q.isMultiSelect ? (
-                                <div className={`w-5 h-5 rounded border flex items-center justify-center ${
+                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded border flex items-center justify-center ${
                                   isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600'
                                 }`}>
-                                  {isSelected && <i className="fa-solid fa-check text-xs"></i>}
+                                  {isSelected && <i className="fa-solid fa-check text-[10px] sm:text-xs"></i>}
                                 </div>
                               ) : (
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center ${
                                   isSelected ? 'border-indigo-600' : 'border-gray-300 dark:border-gray-600'
                                 }`}>
-                                  {isSelected && <div className="w-2.5 h-2.5 rounded-full bg-indigo-600"></div>}
+                                  {isSelected && <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-indigo-600"></div>}
                                 </div>
                               )}
                             </div>
-                            <div className="flex-1 flex items-center">
-                              <span className="font-semibold text-gray-400 dark:text-gray-500 mr-3 w-5 shrink-0 text-center">
+                            <div className="flex-1 flex items-start sm:items-center min-w-0">
+                              <span className="font-semibold text-gray-400 dark:text-gray-500 mr-2 sm:mr-3 w-4 sm:w-5 shrink-0 text-center">
                                 {String.fromCharCode(65 + i)}.
                               </span>
-                              <span className="font-medium text-gray-800 dark:text-gray-200">
+                              <span className="font-medium text-gray-800 dark:text-gray-200 break-words">
                                 {opt.text}
                               </span>
                             </div>
                           </div>
 
-                          {badge}
+                          {badge && <div className="self-start sm:self-center pl-6 sm:pl-0">{badge}</div>}
 
                           <input 
                             type="checkbox" 
@@ -455,49 +455,47 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
 
                 {/* 2. TRUE/FALSE */}
                 {type === 'true_false' && (
-                  <div className="space-y-3">
-                    <div className="flex gap-4">
-                      {['true', 'false'].map((val) => {
-                        const isChosen = String(ans).toLowerCase() === val;
-                        const isExpected = String(q.correct_answer).toLowerCase() === val;
-                        const label = val === 'true' ? "To'g'ri" : "Noto'g'ri";
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    {['true', 'false'].map((val) => {
+                      const isChosen = String(ans).toLowerCase() === val;
+                      const isExpected = String(q.correct_answer).toLowerCase() === val;
+                      const label = val === 'true' ? "To'g'ri" : "Noto'g'ri";
 
-                        let btnClass = "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300";
-                        if (showResult) {
-                          if (isExpected && isChosen) {
-                            btnClass = "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 font-bold";
-                          } else if (!isExpected && isChosen) {
-                            btnClass = "border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200 font-bold";
-                          } else if (isExpected) {
-                            btnClass = "border-emerald-400 border-dashed bg-emerald-50/50 text-emerald-800 dark:text-emerald-200 font-bold";
-                          } else {
-                            btnClass = "opacity-50 border-gray-200 dark:border-gray-700 bg-gray-50 text-gray-400";
-                          }
-                        } else if (isChosen) {
-                          btnClass = "bg-indigo-600 text-white border-indigo-600";
+                      let btnClass = "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300";
+                      if (showResult) {
+                        if (isExpected && isChosen) {
+                          btnClass = "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 font-bold";
+                        } else if (!isExpected && isChosen) {
+                          btnClass = "border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200 font-bold";
+                        } else if (isExpected) {
+                          btnClass = "border-emerald-400 border-dashed bg-emerald-50/50 text-emerald-800 dark:text-emerald-200 font-bold";
+                        } else {
+                          btnClass = "opacity-50 border-gray-200 dark:border-gray-700 bg-gray-50 text-gray-400";
                         }
+                      } else if (isChosen) {
+                        btnClass = "bg-indigo-600 text-white border-indigo-600";
+                      }
 
-                        return (
-                          <button 
-                            key={val}
-                            type="button"
-                            onClick={() => handleAnswerChange(q.id, val)} 
-                            disabled={showResult} 
-                            className={`px-6 py-3 rounded-xl border font-bold transition flex-1 flex items-center justify-between ${btnClass}`}
-                          >
-                            <span>{label}</span>
-                            {showResult && isChosen && (
-                              <span className="text-xs font-normal">
-                                {isExpected ? "(Siz tanladingiz ✓)" : "(Siz tanladingiz ✗)"}
-                              </span>
-                            )}
-                            {showResult && !isChosen && isExpected && (
-                              <span className="text-xs font-bold text-emerald-600">(To'g'ri javob)</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                      return (
+                        <button 
+                          key={val}
+                          type="button"
+                          onClick={() => handleAnswerChange(q.id, val)} 
+                          disabled={showResult} 
+                          className={`px-3 py-2.5 sm:px-5 sm:py-3 rounded-xl border font-bold transition flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-0.5 sm:gap-2 text-xs sm:text-sm text-center min-w-0 ${btnClass}`}
+                        >
+                          <span>{label}</span>
+                          {showResult && isChosen && (
+                            <span className="text-[10px] sm:text-xs font-medium leading-tight">
+                              {isExpected ? "(Tanladingiz ✓)" : "(Tanladingiz ✗)"}
+                            </span>
+                          )}
+                          {showResult && !isChosen && isExpected && (
+                            <span className="text-[10px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 leading-tight">(To'g'ri javob)</span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -610,14 +608,14 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
 
                       return (
                         <div key={pair.id} className="space-y-1">
-                          <div className="flex gap-4 items-center">
-                            <div className="flex-1 p-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-medium">
+                          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 sm:items-center">
+                            <div className="flex-1 p-2.5 sm:p-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-medium text-xs sm:text-sm">
                               {pair.left}
                             </div>
-                            <i className="fa-solid fa-arrow-right text-gray-400"></i>
+                            <i className="fa-solid fa-arrow-right text-gray-400 hidden sm:inline-block"></i>
                             <div className="flex-1">
                               {showResult ? (
-                                <div className={`p-3 rounded-xl border font-semibold flex items-center justify-between ${
+                                <div className={`p-2.5 sm:p-3 rounded-xl border font-semibold flex items-center justify-between text-xs sm:text-sm ${
                                   pairCorrect 
                                     ? 'border-emerald-500 bg-emerald-50 text-emerald-800' 
                                     : 'border-rose-500 bg-rose-50 text-rose-800'
@@ -674,13 +672,13 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                         : String(f.options || '').split(',').map(o => o.trim()).filter(Boolean);
 
                       return (
-                        <div key={f.id} className="p-3.5 sm:p-4 rounded-2xl border bg-gray-50/80 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <span className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
+                        <div key={f.id} className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border bg-gray-50/80 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+                          <span className="font-semibold text-gray-900 dark:text-gray-100 text-xs sm:text-sm">
                             {f.label || `Maydon #${f.id}`}:
                           </span>
                           {showResult ? (
                             <div className="text-left sm:text-right">
-                              <span className={`font-bold text-sm ${f.is_correct ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 line-through'}`}>
+                              <span className={`font-bold text-xs sm:text-sm ${f.is_correct ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400 line-through'}`}>
                                 {selectedVal || "(Tanlanmagan)"}
                               </span>
                               {!f.is_correct && (
@@ -693,7 +691,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                             <select 
                               value={selectedVal} 
                               onChange={e => handleNestedAnswerChange(q.id, f.id, e.target.value)} 
-                              className="px-3.5 py-2 border rounded-xl bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-sm text-gray-800 dark:text-gray-100 font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none min-w-[180px]"
+                              className="w-full sm:w-auto sm:min-w-[180px] px-3 py-2 border rounded-xl bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-xs sm:text-sm text-gray-800 dark:text-gray-100 font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                             >
                               <option value="">— Variantni tanlang —</option>
                               {optList.map((opt, oIdx) => (

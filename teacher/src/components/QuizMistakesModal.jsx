@@ -292,13 +292,13 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt, onResetAttempt }) => {
                         return (
                           <div
                             key={opt.id || optIdx}
-                            className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 text-sm transition ${optClass}`}
+                            className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm transition ${optClass}`}
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                               <span className="w-6 h-6 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center font-bold text-xs shrink-0">
                                 {String.fromCharCode(65 + optIdx)}
                               </span>
-                              <span className="truncate">{opt.text}</span>
+                              <span className="break-words">{opt.text}</span>
                             </div>
                             {badge}
                           </div>
@@ -309,37 +309,35 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt, onResetAttempt }) => {
 
                   {/* 2. TRUE / FALSE */}
                   {type === 'true_false' && (
-                    <div className="space-y-3">
-                      <div className="flex gap-3">
-                        {['true', 'false'].map((val) => {
-                          const isExpected = String(q.correct_answer).toLowerCase() === val;
-                          const isChosen = String(studentAnswer).toLowerCase() === val;
-                          const label = val === 'true' ? "To'g'ri" : "Noto'g'ri";
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                      {['true', 'false'].map((val) => {
+                        const isExpected = String(q.correct_answer).toLowerCase() === val;
+                        const isChosen = String(studentAnswer).toLowerCase() === val;
+                        const label = val === 'true' ? "To'g'ri" : "Noto'g'ri";
 
-                          let btnClass = "border-gray-200 dark:border-gray-700 bg-gray-50 text-gray-500 opacity-60";
-                          if (isExpected && isChosen) {
-                            btnClass = "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 font-bold";
-                          } else if (!isExpected && isChosen) {
-                            btnClass = "border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200 font-bold";
-                          } else if (isExpected) {
-                            btnClass = "border-emerald-400 border-dashed bg-emerald-50/50 text-emerald-800 dark:text-emerald-200 font-bold";
-                          }
+                        let btnClass = "border-gray-200 dark:border-gray-700 bg-gray-50 text-gray-500 opacity-60";
+                        if (isExpected && isChosen) {
+                          btnClass = "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 font-bold";
+                        } else if (!isExpected && isChosen) {
+                          btnClass = "border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200 font-bold";
+                        } else if (isExpected) {
+                          btnClass = "border-emerald-400 border-dashed bg-emerald-50/50 text-emerald-800 dark:text-emerald-200 font-bold";
+                        }
 
-                          return (
-                            <div key={val} className={`flex-1 p-3.5 rounded-xl border flex items-center justify-between ${btnClass}`}>
-                              <span>{label}</span>
-                              {isChosen && (
-                                <span className="text-xs">
-                                  {isExpected ? "(O'quvchi tanlagan ✓)" : "(O'quvchi tanlagan ✗)"}
-                                </span>
-                              )}
-                              {!isChosen && isExpected && (
-                                <span className="text-xs text-emerald-600 font-bold">(To'g'ri javob)</span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                        return (
+                          <div key={val} className={`p-3 rounded-xl border flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-0.5 sm:gap-2 text-xs sm:text-sm text-center min-w-0 ${btnClass}`}>
+                            <span>{label}</span>
+                            {isChosen && (
+                              <span className="text-[10px] sm:text-xs font-medium leading-tight">
+                                {isExpected ? "(O'quvchi tanlagan ✓)" : "(O'quvchi tanlagan ✗)"}
+                              </span>
+                            )}
+                            {!isChosen && isExpected && (
+                              <span className="text-[10px] sm:text-xs text-emerald-600 font-bold leading-tight">(To'g'ri javob)</span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
