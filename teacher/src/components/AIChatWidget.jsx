@@ -17,6 +17,8 @@ const WELCOME_MESSAGES = {
     "Assalomu alaykum! Men QEC-School AI yordamchisiman. Dars mavzulari, murakkab tushunchalar, dasturlash yoki testlarga tayyorlanishda yordam beraman. Savolingizni yozing!",
   teacher:
     "Assalomu alaykum! Men QEC-School AI yordamchisiman. Dars rejasi, mavzu tushuntirishi yoki test savollari tayyorlashda yordam beraman. Nimadan boshlaymiz?",
+  admin:
+    "Assalomu alaykum! Men QEC-School Super Admin AI yordamchisiman. Platforma bloklari, test savollari, o'quv kontenti va boshqaruv bo'yicha yordam bera olaman.",
 };
 
 const QUICK_PROMPTS = {
@@ -26,6 +28,11 @@ const QUICK_PROMPTS = {
     'Menga amaliy misol keltir',
   ],
   teacher: [
+    'Platformadagi mavzu bloklari haqida ayt',
+    "Mavzu bo'yicha 5 ta test savoli tuz",
+    'Dars rejasini tuzib ber',
+  ],
+  admin: [
     'Platformadagi mavzu bloklari haqida ayt',
     "Mavzu bo'yicha 5 ta test savoli tuz",
     'Dars rejasini tuzib ber',

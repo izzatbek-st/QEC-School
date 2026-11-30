@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:admin": "vite --mode admin --port 5175",
     "build": "vite build",
+    "build:admin": "vite build --mode admin",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -102,9 +102,12 @@ def _build_system_prompt(
     page_context: Optional[str] = None,
     knowledge_context: Optional[str] = None,
 ) -> str:
-    role_desc = (
-        "O'qituvchi (teacher)" if role == "teacher" else "O'quvchi (student)"
-    )
+    if role == "admin":
+        role_desc = "Super Admin (admin)"
+    elif role == "teacher":
+        role_desc = "O'qituvchi (teacher)"
+    else:
+        role_desc = "O'quvchi (student)"
     prompt = (
         "Sen QEC-School ta'lim platformasining aqlli va do'stona AI yordamchisisan. "
         f"Hozirgi foydalanuvchi roli: {role_desc}. "

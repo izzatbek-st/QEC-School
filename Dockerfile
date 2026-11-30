@@ -9,14 +9,14 @@ COPY student/ ./
 RUN npm run build
 
 # ==========================================
-# 2-bosqich: O'qituvchi (Teacher) frontendini qurish
+# 2-bosqich: O'qituvchi (Teacher) va Super Admin frontendini qurish
 # ==========================================
 FROM node:22-alpine AS teacher-build
 WORKDIR /app/teacher
 COPY teacher/package*.json ./
 RUN npm ci
 COPY teacher/ ./
-RUN npm run build
+RUN npm run build && npm run build:admin
 
 # ==========================================
 # 3-bosqich: Python backend va yagona server
@@ -39,6 +39,7 @@ COPY backend/ ./backend/
 # Qurilgan frontend statik fayllarini nusxalash
 COPY --from=student-build /app/student/dist ./frontend/student/
 COPY --from=teacher-build /app/teacher/dist ./frontend/teacher/
+COPY --from=teacher-build /app/teacher/dist-admin ./frontend/admin/
 
 # Xavfsiz tizim foydalanuvchisi va data papkasini sozlash
 RUN useradd --system --uid 10001 appuser \

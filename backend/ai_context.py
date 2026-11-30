@@ -160,7 +160,7 @@ def build_platform_knowledge_context(
     role = current_user.get("role")
     user_id = current_user.get("sub")
 
-    if role == "teacher":
+    if role in {"teacher", "admin"}:
         blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
     else:
         student = db.query(models.Student).filter(models.Student.id == user_id).first()
@@ -174,7 +174,7 @@ def build_platform_knowledge_context(
     for block in blocks:
         ordered_topics = sorted(block.topics_list, key=lambda t: (t.order_index or 0, t.id))
         topics_by_block[block.id] = ordered_topics
-        if role == "teacher":
+        if role in {"teacher", "admin"}:
             unlocked_by_block[block.id] = {t.id for t in ordered_topics}
         else:
             unlocked_by_block[block.id] = _compute_student_unlocked_ids(ordered_topics, user_id, db)

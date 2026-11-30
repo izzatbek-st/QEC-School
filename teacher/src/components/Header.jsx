@@ -1,25 +1,23 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext } from 'react';
 import { ThemeContext } from '../context/ThemeContext';
-import { API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
 import AccessibilityTriggerButton from './AccessibilityTriggerButton';
 
 const Header = ({ toggleSidebar }) => {
   const { theme, toggleTheme } = useContext(ThemeContext);
-  const [profile, setProfile] = useState({ name: "Jasur O'qituvchi", avatar_url: "https://placehold.co/100x100/6366f1/ffffff?text=Teacher" });
-
-  useEffect(() => {
-    apiFetch(`${API_URL}/settings`)
-      .then(res => res.json())
-      .then(data => setProfile(data))
-      .catch(console.error);
-  }, []);
 
   return (
     <header className="bg-white dark:bg-gray-800 shadow-sm min-h-16 py-2 flex items-center justify-between px-4 sm:px-6 z-10 transition-colors duration-200">
-      <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-3 sm:space-x-4">
         <button onClick={toggleSidebar} className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 focus:outline-none md:hidden text-xl">
           <i className="fa-solid fa-bars"></i>
         </button>
+        {IS_ADMIN_PANEL && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900 dark:bg-amber-500/20 text-amber-400 dark:text-amber-300 border border-slate-700 dark:border-amber-500/30">
+            <i className="fa-solid fa-shield-halved mr-1.5"></i>
+            SUPER ADMIN
+          </span>
+        )}
         <div className="relative hidden sm:block">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3">
             <i className="fa-solid fa-magnifying-glass text-gray-400"></i>

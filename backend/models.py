@@ -155,3 +155,14 @@ class CoinTransaction(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     student = relationship("Student", backref="coin_transactions")
+
+
+class AdminAccount(Base):
+    __tablename__ = "admin_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=False)
+    password = Column(String, nullable=False)
+    name = Column(String, nullable=False, default="Izzatbek (Super Admin)")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+

@@ -9,6 +9,7 @@ yarn-error.log
 .env.production.local
 build/
 dist/
+dist-admin/
 
 # Python
 __pycache__/

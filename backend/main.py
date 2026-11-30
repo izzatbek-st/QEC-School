@@ -38,6 +38,7 @@ from market_service import (
     seed_market_items_if_empty,
     serialize_market_item,
     serialize_purchase,
+    serialize_transaction,
 )
 
 production = os.getenv("APP_ENV", "development").lower() == "production"
@@ -202,7 +203,7 @@ def find_frontend_dir(name: str) -> str | None:
 
     candidates = [
         Path(__file__).resolve().parent.parent / "frontend" / name,
-        Path(__file__).resolve().parent.parent / name / "dist",
+        Path(__file__).resolve().parent.parent / ("teacher" if name == "admin" else name) / ("dist-admin" if name == "admin" else "dist"),
         Path(__file__).resolve().parent / "frontend" / name,
         Path(f"/app/frontend/{name}"),
     ]
@@ -213,12 +214,16 @@ def find_frontend_dir(name: str) -> str | None:
 
 student_frontend_dir = find_frontend_dir("student")
 teacher_frontend_dir = find_frontend_dir("teacher")
+admin_frontend_dir = find_frontend_dir("admin")
 
 if student_frontend_dir:
     app.mount("/student", SinglePageApplication(directory=student_frontend_dir), name="student")
 
 if teacher_frontend_dir:
     app.mount("/teacher", SinglePageApplication(directory=teacher_frontend_dir), name="teacher")
+
+if admin_frontend_dir:
+    app.mount("/admin", SinglePageApplication(directory=admin_frontend_dir), name="admin")
 
 @app.get("/", include_in_schema=False)
 def root_redirect():
@@ -227,7 +232,14 @@ def root_redirect():
 cors_origins_env = os.getenv("CORS_ORIGINS", "")
 allowed_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
 if not production:
-    allowed_origins.extend(["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"])
+    allowed_origins.extend([
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:5175",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+        "http://127.0.0.1:5175",
+    ])
 
 if allowed_origins:
     app.add_middleware(
@@ -289,7 +301,7 @@ def decode_token(token: str) -> dict:
         )
         if not isinstance(payload, dict):
             raise ValueError("Invalid token claims")
-        if not isinstance(payload.get("sub"), int) or payload.get("role") not in {"teacher", "student"}:
+        if not isinstance(payload.get("sub"), int) or payload.get("role") not in {"teacher", "student", "admin"}:
             raise ValueError("Invalid token claims")
         if payload.get("exp", 0) <= int(time.time()):
             raise ValueError("Expired token")
@@ -307,8 +319,14 @@ def get_current_user(
 
 
 def require_teacher(current_user: dict = Depends(get_current_user)) -> dict:
-    if current_user["role"] != "teacher":
-        raise HTTPException(status_code=403, detail="Bu amal faqat o'qituvchi uchun")
+    if current_user["role"] not in {"teacher", "admin"}:
+        raise HTTPException(status_code=403, detail="Bu amal faqat o'qituvchi yoki admin uchun")
+    return current_user
+
+
+def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu amal faqat Super Admin uchun")
     return current_user
 
 
@@ -318,13 +336,20 @@ def authorize_student(student_id: int, current_user: dict) -> None:
 
 
 def authorize_block(block: models.Block, current_user: dict, db: Session) -> None:
-    if current_user["role"] == "teacher":
+    if current_user["role"] in {"teacher", "admin"}:
         return
     student = db.query(models.Student).filter(
         models.Student.id == current_user["sub"]
     ).first()
     if not student or not student.group or block not in student.group.blocks:
         raise HTTPException(status_code=403, detail="Bu dars blokiga ruxsat yo'q")
+
+
+def ensure_student_username_available(db: Session, username: str) -> None:
+    if username == "admin" or db.query(models.AdminAccount).filter(models.AdminAccount.username == username).first():
+        raise HTTPException(status_code=400, detail="Ushbu login band")
+    if db.query(models.Student).filter(models.Student.username == username).first():
+        raise HTTPException(status_code=400, detail="Ushbu login allaqachon band")
 
 
 def sanitize_stored_media_url(url: str | None) -> str | None:
@@ -775,6 +800,18 @@ def normalize_stored_video_urls(db: Session):
         print("[MIGRATION] Error normalizing video URLs:", e)
 
 
+def seed_admin_account_if_empty(db: Session):
+    if db.query(models.AdminAccount).first() is None:
+        default_admin = models.AdminAccount(
+            username="izzatbek",
+            password=hash_password("izzatbek"),
+            name="Izzatbek (Super Admin)",
+            created_at=datetime.utcnow(),
+        )
+        db.add(default_admin)
+        db.commit()
+
+
 def init_db(db: Session):
     models.Base.metadata.create_all(bind=engine)
     ensure_quiz_attempts_columns()
@@ -793,6 +830,7 @@ def init_db(db: Session):
     elif settings and ("text=EM" in (settings.logo_url or "") or not settings.logo_url):
         settings.logo_url = "/uploads/logo_qec_school.webp"
         db.commit()
+    seed_admin_account_if_empty(db)
 
 
 @app.on_event("startup")
@@ -861,6 +899,23 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
                 "id": 1,
                 "name": settings.name,
                 "access_token": create_access_token("teacher", 1),
+            }
+
+    admin_account = db.query(models.AdminAccount).filter(
+        models.AdminAccount.username == login_data.username
+    ).first()
+    if admin_account:
+        valid, legacy_password = verify_password(login_data.password, admin_account.password)
+        if valid:
+            if legacy_password:
+                admin_account.password = hash_password(login_data.password)
+                db.commit()
+            return {
+                "role": "admin",
+                "id": admin_account.id,
+                "username": admin_account.username,
+                "name": admin_account.name,
+                "access_token": create_access_token("admin", admin_account.id),
             }
 
     student = db.query(models.Student).filter(
@@ -1126,9 +1181,7 @@ def create_student_global(student: schemas.StudentCreateWithGroup, db: Session =
     if not group:
         raise HTTPException(status_code=404, detail="Guruh topilmadi")
     
-    existing = db.query(models.Student).filter(models.Student.username == student.username).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Ushbu login allaqachon band")
+    ensure_student_username_available(db, student.username)
         
     student_data = student.model_dump()
     student_data["password"] = hash_password(student_data["password"])
@@ -1154,10 +1207,7 @@ def create_student_in_group(group_id: int, student: schemas.StudentCreate, db: S
     if not db_group:
         raise HTTPException(status_code=404, detail="Group not found")
     
-    # check if username exists
-    existing = db.query(models.Student).filter(models.Student.username == student.username).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Ushbu login allaqachon band")
+    ensure_student_username_available(db, student.username)
 
     student_data = student.model_dump()
     student_data["password"] = hash_password(student_data["password"])
@@ -1174,9 +1224,7 @@ def update_student_credentials(student_id: int, update_data: schemas.StudentUpda
         raise HTTPException(status_code=404, detail="Student not found")
     
     if update_data.username and update_data.username != db_student.username:
-        existing = db.query(models.Student).filter(models.Student.username == update_data.username).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="Ushbu login band")
+        ensure_student_username_available(db, update_data.username)
         db_student.username = update_data.username
 
     if update_data.name:
@@ -1343,7 +1391,7 @@ def get_topics_for_block(
     topics = db.query(models.Topic).filter(
         models.Topic.block_id == block_id
     ).order_by(models.Topic.order_index).all()
-    if current_user["role"] == "teacher":
+    if current_user["role"] in {"teacher", "admin"}:
         for t in topics:
             if t.video_url:
                 t.video_url = sanitize_stored_media_url(t.video_url)
@@ -1423,7 +1471,7 @@ def get_topic(
     if not db_topic:
         raise HTTPException(status_code=404, detail="Topic not found")
     authorize_block(db_topic.block, current_user, db)
-    if current_user["role"] == "teacher":
+    if current_user["role"] in {"teacher", "admin"}:
         return db_topic
 
     topics_in_block = db.query(models.Topic).filter(
@@ -2193,6 +2241,249 @@ def teacher_grant_student_coins(
     )
     db.refresh(student)
     return {"student_id": student.id, "coins": student.coins or 0}
+
+
+# ========================================
+# SUPER ADMIN ENDPOINTS
+# ========================================
+
+def _serialize_admin_coin_tx(tx: models.CoinTransaction) -> dict:
+    student = tx.student
+    group = student.group if student else None
+    payload = serialize_transaction(tx)
+    payload["student_id"] = tx.student_id
+    payload["student_name"] = student.name if student else "Noma'lum"
+    payload["student_username"] = student.username if student else ""
+    payload["group_name"] = group.name if group else "Guruhsiz"
+    return payload
+
+
+@app.get("/api/admin/overview")
+def get_admin_overview(
+    admin: dict = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    admin_row = (
+        db.query(models.AdminAccount)
+        .filter(models.AdminAccount.id == admin["sub"])
+        .first()
+        or db.query(models.AdminAccount).first()
+    )
+    teacher_settings = db.query(models.Settings).first()
+    students = db.query(models.Student).all()
+
+    recent_orders = (
+        db.query(models.MarketPurchase)
+        .order_by(models.MarketPurchase.created_at.desc(), models.MarketPurchase.id.desc())
+        .limit(8)
+        .all()
+    )
+    recent_transactions = (
+        db.query(models.CoinTransaction)
+        .order_by(models.CoinTransaction.created_at.desc(), models.CoinTransaction.id.desc())
+        .limit(10)
+        .all()
+    )
+    recent_attempts = (
+        db.query(models.QuizAttempt)
+        .order_by(models.QuizAttempt.updated_at.desc(), models.QuizAttempt.id.desc())
+        .limit(8)
+        .all()
+    )
+
+    return {
+        "admin": {
+            "id": admin_row.id if admin_row else 1,
+            "username": admin_row.username if admin_row else "izzatbek",
+            "name": admin_row.name if admin_row else "Izzatbek (Super Admin)",
+        },
+        "teacher": {
+            "id": teacher_settings.id,
+            "name": teacher_settings.name,
+            "email": teacher_settings.email,
+            "avatar_url": teacher_settings.avatar_url,
+            "logo_url": teacher_settings.logo_url,
+            "theme": teacher_settings.theme,
+        } if teacher_settings else None,
+        "counts": {
+            "blocks": db.query(models.Block).count(),
+            "topics": db.query(models.Topic).count(),
+            "groups": db.query(models.Group).count(),
+            "students": len(students),
+            "completions": db.query(models.LessonCompletion).count(),
+            "attempts": db.query(models.QuizAttempt).count(),
+            "market_items": db.query(models.MarketItem).count(),
+            "active_market_items": db.query(models.MarketItem).filter(models.MarketItem.is_active.is_(True)).count(),
+            "pending_orders": db.query(models.MarketPurchase).filter(models.MarketPurchase.status == "pending").count(),
+            "total_orders": db.query(models.MarketPurchase).count(),
+            "total_coins": sum((s.coins or 0) for s in students),
+            "total_score": sum((s.score or 0) for s in students),
+        },
+        "recent_orders": [serialize_purchase(o, include_student=True) for o in recent_orders],
+        "recent_transactions": [_serialize_admin_coin_tx(tx) for tx in recent_transactions],
+        "recent_attempts": [
+            {
+                "id": att.id,
+                "student_id": att.student_id,
+                "student_name": att.student.name if att.student else "Noma'lum",
+                "topic_id": att.topic_id,
+                "topic_title": att.topic.title if att.topic else "Test",
+                "best_score": att.best_score or 0,
+                "last_score": att.last_score or 0,
+                "total_questions": att.total_questions or 0,
+                "attempt_count": att.attempt_count or 0,
+                "updated_at": att.updated_at.isoformat() if att.updated_at else None,
+            }
+            for att in recent_attempts
+        ],
+    }
+
+
+@app.get("/api/admin/teacher-account", response_model=schemas.Settings, dependencies=[Depends(require_admin)])
+def admin_get_teacher_account(db: Session = Depends(get_db)):
+    settings = db.query(models.Settings).first()
+    if not settings:
+        raise HTTPException(status_code=404, detail="O'qituvchi hisobi topilmadi")
+    return settings
+
+
+@app.put("/api/admin/teacher-account", dependencies=[Depends(require_admin)])
+def admin_update_teacher_account(
+    payload: schemas.AdminTeacherUpdate,
+    db: Session = Depends(get_db),
+):
+    settings = db.query(models.Settings).first()
+    if not settings:
+        raise HTTPException(status_code=404, detail="O'qituvchi hisobi topilmadi")
+
+    settings.name = payload.name.strip()
+    settings.email = payload.email.strip()
+    if payload.avatar_url is not None and payload.avatar_url.strip():
+        settings.avatar_url = payload.avatar_url.strip()
+    if payload.logo_url is not None and payload.logo_url.strip():
+        settings.logo_url = payload.logo_url.strip()
+    if payload.theme is not None and payload.theme.strip():
+        settings.theme = payload.theme.strip()
+
+    password_updated = False
+    if payload.new_password is not None and payload.new_password.strip():
+        clean_pwd = payload.new_password.strip()
+        if len(clean_pwd) < 4:
+            raise HTTPException(status_code=400, detail="Parol kamida 4 ta belgidan iborat bo'lishi kerak")
+        settings.password = hash_password(clean_pwd)
+        password_updated = True
+
+    db.commit()
+    db.refresh(settings)
+    return {
+        "id": settings.id,
+        "name": settings.name,
+        "email": settings.email,
+        "avatar_url": settings.avatar_url,
+        "logo_url": settings.logo_url,
+        "theme": settings.theme,
+        "password_updated": password_updated,
+    }
+
+
+@app.put("/api/admin/password")
+def admin_update_password(
+    payload: schemas.AdminPasswordChange,
+    admin: dict = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    admin_row = (
+        db.query(models.AdminAccount)
+        .filter(models.AdminAccount.id == admin["sub"])
+        .first()
+        or db.query(models.AdminAccount).first()
+    )
+    if not admin_row:
+        raise HTTPException(status_code=404, detail="Admin hisobi topilmadi")
+
+    valid, _legacy = verify_password(payload.current_password, admin_row.password)
+    if not valid:
+        raise HTTPException(status_code=400, detail="Amaldagi admin paroli noto'g'ri")
+
+    clean_new = payload.new_password.strip()
+    if len(clean_new) < 4:
+        raise HTTPException(status_code=400, detail="Yangi parol kamida 4 ta belgidan iborat bo'lishi kerak")
+
+    admin_row.password = hash_password(clean_new)
+    if payload.name and payload.name.strip():
+        admin_row.name = payload.name.strip()
+
+    db.commit()
+    db.refresh(admin_row)
+    return {
+        "message": "Super Admin ma'lumotlari muvaffaqiyatli yangilandi",
+        "username": admin_row.username,
+        "name": admin_row.name,
+    }
+
+
+@app.post("/api/admin/students/{student_id}/coins-adjust", dependencies=[Depends(require_admin)])
+def admin_adjust_student_coins(
+    student_id: int,
+    payload: schemas.AdminCoinAdjustRequest,
+    db: Session = Depends(get_db),
+):
+    if payload.delta == 0:
+        raise HTTPException(status_code=400, detail="Coin miqdori 0 dan farqli bo'lishi kerak")
+
+    student = db.query(models.Student).filter(models.Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+
+    prev_coins = student.coins or 0
+    new_coins = max(0, prev_coins + payload.delta)
+    actual_delta = new_coins - prev_coins
+    student.coins = new_coins
+
+    if actual_delta != 0:
+        db.add(
+            models.CoinTransaction(
+                student_id=student.id,
+                amount=actual_delta,
+                reason=payload.reason.strip(),
+                source_type="bonus",
+                created_at=datetime.utcnow(),
+            )
+        )
+    db.commit()
+    db.refresh(student)
+    return {"student_id": student.id, "coins": student.coins or 0, "delta": actual_delta}
+
+
+@app.get("/api/admin/coin-transactions", dependencies=[Depends(require_admin)])
+def admin_list_coin_transactions(limit: int = 100, db: Session = Depends(get_db)):
+    safe_limit = min(max(limit, 1), 300)
+    rows = (
+        db.query(models.CoinTransaction)
+        .order_by(models.CoinTransaction.created_at.desc(), models.CoinTransaction.id.desc())
+        .limit(safe_limit)
+        .all()
+    )
+    return [_serialize_admin_coin_tx(tx) for tx in rows]
+
+
+@app.post("/api/admin/recalculate", dependencies=[Depends(require_admin)])
+def admin_recalculate_platform(db: Session = Depends(get_db)):
+    blocks = db.query(models.Block).all()
+    for block in blocks:
+        block.topics = len(block.topics_list)
+    db.commit()
+
+    students = db.query(models.Student).all()
+    for student in students:
+        recalculate_student_score(student.id, db)
+
+    migrate_student_coins(db)
+    return {
+        "message": "Barcha blok mavzulari va o'quvchi ballari qayta hisoblandi",
+        "blocks_updated": len(blocks),
+        "students_updated": len(students),
+    }
 
 
 if __name__ == "__main__":

@@ -110,7 +110,7 @@ class BlockBase(BaseModel):
 class TopicBase(BaseModel):
     title: str
     video_url: Optional[str] = None
-    content: str
+    content: Optional[str] = ""
     order_index: int = 0
     item_type: Optional[str] = "lesson"
     quiz_data: Optional[str] = None
@@ -195,3 +195,25 @@ class MarketOrderStatusUpdate(BaseModel):
 class TeacherCoinGrantRequest(BaseModel):
     amount: int = Field(ge=1, le=10_000)
     reason: str = Field(default="O'qituvchi bonusi", min_length=1, max_length=200)
+
+
+# --- Super Admin ---
+class AdminTeacherUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=120)
+    avatar_url: Optional[str] = None
+    logo_url: Optional[str] = None
+    theme: Optional[str] = None
+    new_password: Optional[str] = Field(default=None, min_length=4, max_length=128)
+
+
+class AdminCoinAdjustRequest(BaseModel):
+    delta: int = Field(ge=-100_000, le=100_000)
+    reason: str = Field(default="Super Admin tuzatishi", min_length=1, max_length=200)
+
+
+class AdminPasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=4, max_length=128)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+

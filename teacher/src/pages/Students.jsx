@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { API_URL, apiFetch } from '../api';
+import { API_URL, ADMIN_API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
 
 const Students = () => {
   const [students, setStudents] = useState([]);
@@ -14,6 +15,7 @@ const Students = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [coinModalStudent, setCoinModalStudent] = useState(null);
+  const [coinAdjustMode, setCoinAdjustMode] = useState('add');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchStudents = () => {
@@ -161,7 +163,8 @@ const Students = () => {
     e.preventDefault();
     if (!coinModalStudent || isSubmitting) return;
     const amount = parseInt(e.target.elements.amount.value, 10);
-    const reason = e.target.elements.reason.value.trim() || "O'qituvchi bonusi";
+    const defaultReason = IS_ADMIN_PANEL ? "Super Admin tuzatishi" : "O'qituvchi bonusi";
+    const reason = e.target.elements.reason.value.trim() || defaultReason;
     if (!amount || amount < 1) {
       alert("Coin miqdorini kiriting!");
       return;
@@ -169,15 +172,22 @@ const Students = () => {
 
     setIsSubmitting(true);
     try {
-      const res = await apiFetch(`${API_URL}/students/${coinModalStudent.id}/coins`, {
+      const endpoint = IS_ADMIN_PANEL
+        ? `${ADMIN_API_URL}/students/${coinModalStudent.id}/coins-adjust`
+        : `${API_URL}/students/${coinModalStudent.id}/coins`;
+      const payload = IS_ADMIN_PANEL
+        ? { delta: coinAdjustMode === 'subtract' ? -amount : amount, reason }
+        : { amount, reason };
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, reason }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Coin berishda xatolik");
+      if (!res.ok) throw new Error(data.detail || "Coin o'zgartirishda xatolik");
       setStudents(prev => prev.map(s => (s.id === coinModalStudent.id ? { ...s, coins: data.coins } : s)));
       setCoinModalStudent(null);
+      setCoinAdjustMode('add');
     } catch (err) {
       alert(err.message || "Xatolik yuz berdi");
     } finally {
@@ -372,9 +382,9 @@ const Students = () => {
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end space-x-1.5">
                         <button
-                          onClick={() => setCoinModalStudent(st)}
+                          onClick={() => { setCoinAdjustMode('add'); setCoinModalStudent(st); }}
                           className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 hover:bg-amber-100 flex items-center justify-center transition"
-                          title="Bonus coin berish"
+                          title={IS_ADMIN_PANEL ? "Coin balansini boshqarish" : "Bonus coin berish"}
                         >
                           <i className="fa-solid fa-coins text-xs"></i>
                         </button>
@@ -593,7 +603,7 @@ const Students = () => {
         </div>
       )}
 
-      {/* Grant Bonus Coins Modal */}
+      {/* Grant / Adjust Coins Modal */}
       {coinModalStudent && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4 border border-gray-100 dark:border-gray-700">
@@ -602,10 +612,12 @@ const Students = () => {
                 <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                   <i className="fa-solid fa-coins text-xs"></i>
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">Bonus coin berish</h3>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  {IS_ADMIN_PANEL ? 'Coin balansini boshqarish' : 'Bonus coin berish'}
+                </h3>
               </div>
               <button
-                onClick={() => setCoinModalStudent(null)}
+                onClick={() => { setCoinModalStudent(null); setCoinAdjustMode('add'); }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
                 <i className="fa-solid fa-xmark text-lg"></i>
@@ -616,6 +628,33 @@ const Students = () => {
               O&apos;quvchi: <strong className="text-gray-900 dark:text-white">{coinModalStudent.name}</strong> (Hozir: {coinModalStudent.coins || 0} Coin)
             </p>
 
+            {IS_ADMIN_PANEL && (
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setCoinAdjustMode('add')}
+                  className={`py-1.5 rounded-lg text-xs font-bold transition ${
+                    coinAdjustMode === 'add'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  + Coin qo&apos;shish
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoinAdjustMode('subtract')}
+                  className={`py-1.5 rounded-lg text-xs font-bold transition ${
+                    coinAdjustMode === 'subtract'
+                      ? 'bg-red-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  - Coin ayirish
+                </button>
+              </div>
+            )}
+
             <form onSubmit={handleGrantCoins} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -625,7 +664,7 @@ const Students = () => {
                   type="number"
                   name="amount"
                   min={1}
-                  max={10000}
+                  max={IS_ADMIN_PANEL ? 100000 : 10000}
                   defaultValue={25}
                   required
                   className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -638,7 +677,7 @@ const Students = () => {
                 <input
                   type="text"
                   name="reason"
-                  defaultValue="Darsdagi faollik uchun bonus"
+                  defaultValue={IS_ADMIN_PANEL ? "Super Admin tuzatishi" : "Darsdagi faollik uchun bonus"}
                   maxLength={200}
                   className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
@@ -646,7 +685,7 @@ const Students = () => {
               <div className="pt-2 flex justify-end space-x-3 border-t border-gray-100 dark:border-gray-700">
                 <button
                   type="button"
-                  onClick={() => setCoinModalStudent(null)}
+                  onClick={() => { setCoinModalStudent(null); setCoinAdjustMode('add'); }}
                   className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl text-sm font-medium"
                 >
                   Bekor qilish
@@ -654,9 +693,17 @@ const Students = () => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-bold shadow-sm transition"
+                  className={`px-5 py-2 text-white rounded-xl text-sm font-bold shadow-sm transition ${
+                    IS_ADMIN_PANEL && coinAdjustMode === 'subtract'
+                      ? 'bg-red-600 hover:bg-red-700'
+                      : 'bg-amber-500 hover:bg-amber-600'
+                  }`}
                 >
-                  {isSubmitting ? 'Yuborilmoqda...' : 'Coin berish'}
+                  {isSubmitting
+                    ? 'Yuborilmoqda...'
+                    : IS_ADMIN_PANEL && coinAdjustMode === 'subtract'
+                    ? 'Coin ayirish'
+                    : 'Coin berish'}
                 </button>
               </div>
             </form>

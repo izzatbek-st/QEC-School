@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
 import AIChatWidget from '../components/AIChatWidget';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
 
 const MainLayout = ({ onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -40,7 +41,7 @@ const MainLayout = ({ onLogout }) => {
           <Outlet />
         </main>
       </div>
-      <AIChatWidget role="teacher" />
+      <AIChatWidget role={IS_ADMIN_PANEL ? 'admin' : 'teacher'} />
     </div>
   );
 };
