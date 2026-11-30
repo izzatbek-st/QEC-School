@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL } from '../api';
 import logoImg from '../assets/logo_qec_school.webp';
+import AccessibilityTriggerButton from '../components/AccessibilityTriggerButton';
 
 const Login = ({ onLogin }) => {
   const [username, setUsername] = useState('');
@@ -52,7 +53,10 @@ const Login = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 relative transition-colors duration-200">
+      <div className="fixed top-4 right-4 z-30 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 p-0.5">
+        <AccessibilityTriggerButton />
+      </div>
       <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100 dark:border-gray-700">
         <div className="text-center mb-8">
           <div className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center p-1 bg-white dark:bg-gray-700 shadow-lg shadow-indigo-600/10 border border-gray-100 dark:border-gray-600 mb-4">

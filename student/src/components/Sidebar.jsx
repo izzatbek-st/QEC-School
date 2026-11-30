@@ -5,7 +5,7 @@ import logoImg from '../assets/logo_qec_school.webp';
 const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
   return (
     <aside 
-      className={`bg-indigo-900 dark:bg-gray-950 text-white w-64 fixed inset-y-0 left-0 transform ${
+      className={`bg-indigo-900 dark:bg-gray-950 text-white w-64 max-w-[82vw] md:max-w-[272px] fixed inset-y-0 left-0 transform ${
         isOpen ? 'translate-x-0' : '-translate-x-full'
       } md:relative md:translate-x-0 transition duration-200 ease-in-out z-30 flex flex-col justify-between border-r border-indigo-800 dark:border-gray-800 py-6 px-4 space-y-6 shadow-2xl md:shadow-none`}
     >

@@ -1,10 +1,12 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { ThemeContext } from '../context/ThemeContext';
+import { useAccessibility } from '../context/accessibilityStore';
 import { API_URL, apiFetch } from '../api';
 import defaultLogo from '../assets/logo_qec_school.webp';
 
 const Settings = () => {
   const { theme, toggleTheme } = useContext(ThemeContext);
+  const { openPanel } = useAccessibility();
   const [profile, setProfile] = useState({
     name: "",
     email: "",
@@ -201,6 +203,16 @@ const Settings = () => {
           <button type="button" onClick={toggleTheme} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl text-sm font-semibold transition flex items-center space-x-2">
             <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`}></i>
             <span>{theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
+          <div>
+            <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200">Maxsus imkoniyatlar</h4>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Mavzu, matn hajmi, so'z oralig'i va matnni kattalashtirish sozlamalari.</p>
+          </div>
+          <button type="button" onClick={openPanel} className="px-4 py-2 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-sm font-semibold transition">
+            Sozlash
           </button>
         </div>
       </div>

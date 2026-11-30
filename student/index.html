@@ -6,9 +6,13 @@
   <script>
     (function() {
       try {
-        var saved = localStorage.getItem('theme');
+        var savedMode = localStorage.getItem('themeMode');
+        var legacyTheme = localStorage.getItem('theme');
+        var mode = (savedMode === 'system' || savedMode === 'light' || savedMode === 'dark')
+          ? savedMode
+          : ((legacyTheme === 'light' || legacyTheme === 'dark') ? legacyTheme : 'system');
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = (saved === 'dark' || (!saved && prefersDark)) ? 'dark' : 'light';
+        var theme = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
         if (theme === 'dark') {
           document.documentElement.classList.add('dark');
           document.documentElement.classList.remove('light');
@@ -17,6 +21,20 @@
           document.documentElement.classList.add('light');
         }
         document.documentElement.style.colorScheme = theme;
+
+        var rawA11y = localStorage.getItem('qec_accessibility');
+        if (rawA11y) {
+          var a11y = JSON.parse(rawA11y);
+          var textSize = Math.max(0, Math.min(100, Number(a11y.textSize) || 0));
+          if (textSize > 0) {
+            var scale = 1 + (textSize / 100) * 0.5;
+            document.documentElement.style.fontSize = (16 * scale).toFixed(2) + 'px';
+            document.documentElement.style.setProperty('--a11y-font-scale', scale.toFixed(3));
+          }
+          if (a11y.wordLength) document.documentElement.classList.add('a11y-word-length');
+          if (a11y.wordSpacing) document.documentElement.classList.add('a11y-word-spacing');
+          if (a11y.hoverZoom) document.documentElement.classList.add('a11y-hover-zoom');
+        }
       } catch (e) {}
     })();
   </script>

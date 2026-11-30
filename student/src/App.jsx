@@ -9,6 +9,8 @@ import Login from './pages/Login';
 import LessonViewer from './pages/LessonViewer';
 
 import ErrorBoundary from './components/ErrorBoundary';
+import AccessibilityModal from './components/AccessibilityModal';
+import TextMagnifierOverlay from './components/TextMagnifierOverlay';
 
 const ProtectedRoute = ({ children, user }) => {
   if (!user) {
@@ -65,6 +67,8 @@ function App() {
           <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>
+      <AccessibilityModal />
+      <TextMagnifierOverlay />
     </ErrorBoundary>
   );
 }
