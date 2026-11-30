@@ -4,6 +4,7 @@ import MainLayout from './layouts/MainLayout';
 import Home from './pages/Home';
 import Database from './pages/Database';
 import Results from './pages/Results';
+import Market from './pages/Market';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 import LessonViewer from './pages/LessonViewer';
@@ -64,6 +65,7 @@ function App() {
           <Route path="database" element={<Database />} />
           <Route path="blocks/:id" element={<LessonViewer />} />
           <Route path="results" element={<Results />} />
+          <Route path="market" element={<Market />} />
           <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>

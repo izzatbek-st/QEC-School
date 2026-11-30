@@ -81,6 +81,7 @@ const LessonViewer = () => {
       if (res.ok) {
         await fetchTopics();
         setCompletionSuccess(true);
+        window.dispatchEvent(new Event('qec-coins-updated'));
       } else {
         const err = await res.json().catch(() => ({}));
         setLockedModal({
@@ -496,7 +497,7 @@ const LessonViewer = () => {
                       <div className="mt-4 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-emerald-900 dark:text-emerald-200 text-sm animate-in fade-in">
                         <div className="flex items-center gap-2.5">
                           <i className="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400 text-lg shrink-0"></i>
-                          <span>Mavzu muvaffaqiyatli o'qildi deb tasdiqlandi! Yuqoridagi <b>«Keyingi dars»</b> tugmasi ochildi.</span>
+                          <span>Mavzu muvaffaqiyatli o'qildi deb tasdiqlandi! (+20 XP va +10 Coin) Yuqoridagi <b>«Keyingi dars»</b> tugmasi ochildi.</span>
                         </div>
                         {activeIndex < topics.length - 1 && (
                           <button

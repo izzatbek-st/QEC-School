@@ -13,6 +13,7 @@ const Students = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
+  const [coinModalStudent, setCoinModalStudent] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchStudents = () => {
@@ -156,6 +157,34 @@ const Students = () => {
     setIsEditModalOpen(true);
   };
 
+  const handleGrantCoins = async (e) => {
+    e.preventDefault();
+    if (!coinModalStudent || isSubmitting) return;
+    const amount = parseInt(e.target.elements.amount.value, 10);
+    const reason = e.target.elements.reason.value.trim() || "O'qituvchi bonusi";
+    if (!amount || amount < 1) {
+      alert("Coin miqdorini kiriting!");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await apiFetch(`${API_URL}/students/${coinModalStudent.id}/coins`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Coin berishda xatolik");
+      setStudents(prev => prev.map(s => (s.id === coinModalStudent.id ? { ...s, coins: data.coins } : s)));
+      setCoinModalStudent(null);
+    } catch (err) {
+      alert(err.message || "Xatolik yuz berdi");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Filter & sorting
   const filteredStudents = students
     .filter(s => {
@@ -296,7 +325,7 @@ const Students = () => {
                   <th className="py-3.5 px-4">O'quvchi</th>
                   <th className="py-3.5 px-4">Login (Username)</th>
                   <th className="py-3.5 px-4">Guruhi</th>
-                  <th className="py-3.5 px-4 text-center">To'plangan ball</th>
+                  <th className="py-3.5 px-4 text-center">Ball &amp; Coin</th>
                   <th className="py-3.5 px-4 text-right">Amallar</th>
                 </tr>
               </thead>
@@ -329,13 +358,26 @@ const Students = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center font-bold text-amber-600 dark:text-amber-400 text-sm bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-lg">
-                        <i className="fa-solid fa-trophy text-[10px] mr-1"></i>
-                        {st.score || 0}
-                      </span>
+                      <div className="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                        <span className="inline-flex items-center font-bold text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-lg">
+                          <i className="fa-solid fa-trophy text-[10px] mr-1"></i>
+                          {st.score || 0} XP
+                        </span>
+                        <span className="inline-flex items-center font-bold text-amber-600 dark:text-amber-400 text-xs bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-lg">
+                          <i className="fa-solid fa-coins text-[10px] mr-1"></i>
+                          {st.coins || 0}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          onClick={() => setCoinModalStudent(st)}
+                          className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 hover:bg-amber-100 flex items-center justify-center transition"
+                          title="Bonus coin berish"
+                        >
+                          <i className="fa-solid fa-coins text-xs"></i>
+                        </button>
                         <button
                           onClick={() => openEditModal(st)}
                           className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 flex items-center justify-center transition"
@@ -544,6 +586,77 @@ const Students = () => {
                 >
                   {isSubmitting && <i className="fa-solid fa-spinner fa-spin text-xs"></i>}
                   <span>Saqlash</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Grant Bonus Coins Modal */}
+      {coinModalStudent && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4 border border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <i className="fa-solid fa-coins text-xs"></i>
+                </div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Bonus coin berish</h3>
+              </div>
+              <button
+                onClick={() => setCoinModalStudent(null)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <i className="fa-solid fa-xmark text-lg"></i>
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              O&apos;quvchi: <strong className="text-gray-900 dark:text-white">{coinModalStudent.name}</strong> (Hozir: {coinModalStudent.coins || 0} Coin)
+            </p>
+
+            <form onSubmit={handleGrantCoins} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Coin miqdori *
+                </label>
+                <input
+                  type="number"
+                  name="amount"
+                  min={1}
+                  max={10000}
+                  defaultValue={25}
+                  required
+                  className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Sabab / izoh
+                </label>
+                <input
+                  type="text"
+                  name="reason"
+                  defaultValue="Darsdagi faollik uchun bonus"
+                  maxLength={200}
+                  className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div className="pt-2 flex justify-end space-x-3 border-t border-gray-100 dark:border-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setCoinModalStudent(null)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl text-sm font-medium"
+                >
+                  Bekor qilish
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-bold shadow-sm transition"
+                >
+                  {isSubmitting ? 'Yuborilmoqda...' : 'Coin berish'}
                 </button>
               </div>
             </form>

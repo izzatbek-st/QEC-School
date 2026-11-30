@@ -52,6 +52,7 @@ class StudentBase(BaseModel):
     username: str
     color: Optional[str] = "bg-indigo-100 text-indigo-600"
     score: Optional[int] = 0
+    coins: Optional[int] = 0
 
 class StudentCreate(StudentBase):
     password: str = Field(min_length=8, max_length=128)
@@ -152,3 +153,45 @@ class Block(BlockBase):
     topics_list: List[Topic] = []
     class Config:
         from_attributes = True
+
+
+# --- Market & Coins ---
+class MarketItemBase(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=600)
+    price_coins: int = Field(ge=1, le=100_000)
+    category: str = Field(default="sovg'a", max_length=50)
+    icon: str = Field(default="fa-gift", max_length=60)
+    image_url: Optional[str] = Field(default=None, max_length=500)
+    stock: Optional[int] = Field(default=None, ge=0, le=100_000)
+    is_active: bool = True
+
+
+class MarketItemCreate(MarketItemBase):
+    pass
+
+
+class MarketItemUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=600)
+    price_coins: Optional[int] = Field(default=None, ge=1, le=100_000)
+    category: Optional[str] = Field(default=None, max_length=50)
+    icon: Optional[str] = Field(default=None, max_length=60)
+    image_url: Optional[str] = Field(default=None, max_length=500)
+    stock: Optional[int] = Field(default=None, ge=0, le=100_000)
+    clear_stock: Optional[bool] = False
+    is_active: Optional[bool] = None
+
+
+class MarketBuyRequest(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=250)
+
+
+class MarketOrderStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(delivered|cancelled)$")
+    note: Optional[str] = Field(default=None, max_length=250)
+
+
+class TeacherCoinGrantRequest(BaseModel):
+    amount: int = Field(ge=1, le=10_000)
+    reason: str = Field(default="O'qituvchi bonusi", min_length=1, max_length=200)

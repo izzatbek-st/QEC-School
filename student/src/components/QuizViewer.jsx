@@ -119,6 +119,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
       setQuizScore(data);
       setResultQuestions(data.questions);
       setShowResult(true);
+      window.dispatchEvent(new Event('qec-coins-updated'));
       if (onComplete) {
         onComplete(data);
       }
@@ -234,7 +235,11 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 </div>
                 <div>
                   <h4 className="font-extrabold text-sm sm:text-base text-amber-200">
-                    +{quizScore.earned_xp} XP to'plandi!
+                    +{quizScore.earned_xp} XP
+                    {quizScore.earned_coins > 0 && (
+                      <span className="ml-2 text-yellow-300">· +{quizScore.earned_coins} Coin</span>
+                    )}
+                    {' '}to&apos;plandi!
                   </h4>
                   <div className="flex items-center gap-2 text-xs text-white/80 flex-wrap">
                     <span>+{quizScore.xp_breakdown?.base_xp || (correct * 10)} XP to'g'ri javoblar</span>
