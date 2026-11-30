@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
+import AIChatWidget from '../components/AIChatWidget';
 
 const MainLayout = ({ onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -39,6 +40,7 @@ const MainLayout = ({ onLogout }) => {
           <Outlet />
         </main>
       </div>
+      <AIChatWidget role="teacher" />
     </div>
   );
 };

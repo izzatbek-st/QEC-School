@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 import models, schemas
 from database import SessionLocal, engine, get_db
 from quizzes import grade_quiz, parse_quiz_data, public_quiz_data
+from ai_assistant import check_user_rate_limit, generate_ai_reply
 
 production = os.getenv("APP_ENV", "development").lower() == "production"
 secret_key = os.getenv("APP_SECRET_KEY")
@@ -1918,6 +1919,30 @@ def delete_topic(topic_id: int, db: Session = Depends(get_db)):
         
     db.commit()
     return {"message": "Topic deleted"}
+
+
+@app.post("/api/ai/chat", response_model=schemas.AIChatResponse)
+def ai_chat(
+    payload: schemas.AIChatRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    user_key = f"{current_user['role']}:{current_user['sub']}"
+    if not check_user_rate_limit(user_key):
+        raise HTTPException(
+            status_code=429,
+            detail="Juda ko'p so'rov yuborildi. Iltimos, bir oz kutib qayta urinib ko'ring.",
+        )
+
+    messages = [{"role": m.role, "content": m.content} for m in payload.messages]
+    try:
+        reply, provider = generate_ai_reply(
+            messages=messages,
+            role=current_user["role"],
+            page_context=payload.page_context,
+        )
+        return {"reply": reply, "provider": provider}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 if __name__ == "__main__":

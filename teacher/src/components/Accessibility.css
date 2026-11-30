@@ -548,7 +548,9 @@ html.a11y-word-spacing .ql-editor li {
 .a11y-status-pill {
   position: fixed;
   bottom: 16px;
-  right: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 140px);
   z-index: 55;
   display: inline-flex;
   align-items: center;

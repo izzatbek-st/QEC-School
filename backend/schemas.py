@@ -28,6 +28,22 @@ class TeacherPasswordChange(BaseModel):
 class QuizSubmission(BaseModel):
     answers: Dict[str, Any] = Field(default_factory=dict)
 
+
+# --- AI Assistant ---
+class AIChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class AIChatRequest(BaseModel):
+    messages: List[AIChatMessage] = Field(min_length=1, max_length=20)
+    page_context: Optional[str] = Field(default=None, max_length=250)
+
+
+class AIChatResponse(BaseModel):
+    reply: str
+    provider: str
+
 # --- Student ---
 class StudentBase(BaseModel):
     name: str
