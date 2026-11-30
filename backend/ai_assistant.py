@@ -97,7 +97,11 @@ def _extract_openai_content(data: dict) -> Optional[str]:
     return None
 
 
-def _build_system_prompt(role: str, page_context: Optional[str] = None) -> str:
+def _build_system_prompt(
+    role: str,
+    page_context: Optional[str] = None,
+    knowledge_context: Optional[str] = None,
+) -> str:
     role_desc = (
         "O'qituvchi (teacher)" if role == "teacher" else "O'quvchi (student)"
     )
@@ -108,12 +112,17 @@ def _build_system_prompt(role: str, page_context: Optional[str] = None) -> str:
         "aniq, tushunarli, ixcham va foydali javob ber. "
         "Dasturlash, dizayn, tillar, matematika, dars mavzulari va testlarga tayyorlanishda yordam ber. "
         "Javoblarda kerak bo'lsa ro'yxatlar va kod bloklaridan foydalan. "
-        "Hech qachon mavjud bo'lmagan platforma ma'lumotlari yoki baholarini o'ylab topma."
+        "Quyida foydalanuvchi ruxsatiga ega bo'lgan platformadagi mavzu bloklari va dars matnlari berilgan: "
+        "foydalanuvchi bloklar, darslar yoki mavzular haqida so'rasa, aynan shu ma'lumotlarga tayanib javob ber. "
+        "Agar o'quvchi test savolining tayyor javobini so'rasa, to'g'ridan-to'g'ri javob berish o'rniga mavzuni tushuntirib yo'naltir. "
+        "Berilgan ro'yxatda yo'q blok yoki ma'lumotlarni o'ylab topma."
     )
     if page_context:
         clean_ctx = re.sub(r"\s+", " ", page_context).strip()[:200]
         if clean_ctx:
-            prompt += f" Foydalanuvchi hozir ochgan sahifa/mavzu: «{clean_ctx}»."
+            prompt += f"\n\nFoydalanuvchi hozir ochgan sahifa/mavzu: «{clean_ctx}»."
+    if knowledge_context:
+        prompt += f"\n\n{knowledge_context}"
     return prompt
 
 
@@ -182,13 +191,18 @@ def generate_ai_reply(
     messages: List[dict],
     role: str = "student",
     page_context: Optional[str] = None,
+    knowledge_context: Optional[str] = None,
 ) -> Tuple[str, str]:
     """
     Generate an AI reply using optional configured free-tier keys first,
     then rotating across zero-key public AI providers.
     Returns (reply_text, provider_label).
     """
-    system_prompt = _build_system_prompt(role=role, page_context=page_context)
+    system_prompt = _build_system_prompt(
+        role=role,
+        page_context=page_context,
+        knowledge_context=knowledge_context,
+    )
     trimmed_history = [
         {"role": m["role"], "content": m["content"][:2000]}
         for m in messages[-10:]

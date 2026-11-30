@@ -26,6 +26,7 @@ import models, schemas
 from database import SessionLocal, engine, get_db
 from quizzes import grade_quiz, parse_quiz_data, public_quiz_data
 from ai_assistant import check_user_rate_limit, generate_ai_reply
+from ai_context import build_platform_knowledge_context
 
 production = os.getenv("APP_ENV", "development").lower() == "production"
 secret_key = os.getenv("APP_SECRET_KEY")
@@ -1924,6 +1925,7 @@ def delete_topic(topic_id: int, db: Session = Depends(get_db)):
 @app.post("/api/ai/chat", response_model=schemas.AIChatResponse)
 def ai_chat(
     payload: schemas.AIChatRequest,
+    db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
     user_key = f"{current_user['role']}:{current_user['sub']}"
@@ -1934,11 +1936,23 @@ def ai_chat(
         )
 
     messages = [{"role": m.role, "content": m.content} for m in payload.messages]
+    latest_user_msg = next(
+        (m["content"] for m in reversed(messages) if m["role"] == "user"),
+        "",
+    )
+    knowledge_context = build_platform_knowledge_context(
+        db=db,
+        current_user=current_user,
+        block_id=payload.block_id,
+        page_context=payload.page_context,
+        user_query=latest_user_msg,
+    )
     try:
         reply, provider = generate_ai_reply(
             messages=messages,
             role=current_user["role"],
             page_context=payload.page_context,
+            knowledge_context=knowledge_context,
         )
         return {"reply": reply, "provider": provider}
     except RuntimeError as exc:

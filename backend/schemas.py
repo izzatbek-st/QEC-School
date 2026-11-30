@@ -38,6 +38,7 @@ class AIChatMessage(BaseModel):
 class AIChatRequest(BaseModel):
     messages: List[AIChatMessage] = Field(min_length=1, max_length=20)
     page_context: Optional[str] = Field(default=None, max_length=250)
+    block_id: Optional[int] = None
 
 
 class AIChatResponse(BaseModel):

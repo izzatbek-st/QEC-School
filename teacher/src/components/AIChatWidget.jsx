@@ -21,14 +21,14 @@ const WELCOME_MESSAGES = {
 
 const QUICK_PROMPTS = {
   student: [
+    'Platformadagi mavzu bloklarim haqida ayt',
     'Bu mavzuni sodda tilda tushuntir',
     'Menga amaliy misol keltir',
-    'Testga tayyorlanishga yordam ber',
   ],
   teacher: [
+    'Platformadagi mavzu bloklari haqida ayt',
     "Mavzu bo'yicha 5 ta test savoli tuz",
     'Dars rejasini tuzib ber',
-    "Mavzuni o'quvchilarga sodda tushuntir",
   ],
 };
 
@@ -61,11 +61,18 @@ function loadSavedMessages(role) {
   return createInitialMessages(role);
 }
 
-function getCurrentPageContext() {
-  if (typeof document === 'undefined') return null;
+function getCurrentPageInfo() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return { pageContext: null, blockId: null };
+  }
   const heading = document.querySelector('main h1');
   const text = heading?.innerText?.replace(/\s+/g, ' ').trim();
-  return text ? text.slice(0, 200) : null;
+  const blockMatch = window.location.pathname.match(/\/blocks\/(\d+)/);
+  const blockId = blockMatch ? Number(blockMatch[1]) : null;
+  return {
+    pageContext: text ? text.slice(0, 200) : null,
+    blockId: Number.isFinite(blockId) ? blockId : null,
+  };
 }
 
 async function fallbackBrowserAI(historyMessages, role, pageContext) {
@@ -156,7 +163,7 @@ const AIChatWidget = ({ role = 'teacher' }) => {
       .filter((m) => m.id !== 'welcome' && (m.role === 'user' || m.role === 'assistant'))
       .slice(-10)
       .map((m) => ({ role: m.role, content: m.content }));
-    const pageContext = getCurrentPageContext();
+    const { pageContext, blockId } = getCurrentPageInfo();
 
     try {
       const res = await apiFetch(AI_CHAT_ENDPOINT, {
@@ -165,6 +172,7 @@ const AIChatWidget = ({ role = 'teacher' }) => {
         body: JSON.stringify({
           messages: apiHistory,
           page_context: pageContext,
+          block_id: blockId,
         }),
       });
 
