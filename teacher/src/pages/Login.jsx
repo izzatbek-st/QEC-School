@@ -132,50 +132,6 @@ const Login = ({ onLogin }) => {
             Tizimga kirish
           </button>
         </form>
-
-        <div className="mt-6 text-center pt-5 border-t border-gray-100 dark:border-gray-700 space-y-2.5">
-          {IS_ADMIN_PANEL ? (
-            <div className="flex items-center justify-center gap-4 flex-wrap">
-              <a
-                href="/teacher"
-                className="inline-flex items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors"
-              >
-                <i className="fa-solid fa-chalkboard-user mr-1.5"></i>
-                O&apos;qituvchi paneli
-              </a>
-              <span className="text-gray-300 dark:text-gray-600">|</span>
-              <a
-                href="/student"
-                className="inline-flex items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors"
-              >
-                <i className="fa-solid fa-graduation-cap mr-1.5"></i>
-                O&apos;quvchi paneli
-              </a>
-            </div>
-          ) : (
-            <>
-              <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Siz o&apos;quvchimisiz?</p>
-                <a
-                  href="/student"
-                  className="inline-flex items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors"
-                >
-                  <i className="fa-solid fa-graduation-cap mr-2"></i>
-                  O&apos;quvchi paneliga o&apos;tish &rarr;
-                </a>
-              </div>
-              <div className="pt-1">
-                <a
-                  href="/admin"
-                  className="inline-flex items-center text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                >
-                  <i className="fa-solid fa-shield-halved mr-1.5"></i>
-                  Super Admin paneli &rarr;
-                </a>
-              </div>
-            </>
-          )}
-        </div>
       </div>
     </div>
   );
