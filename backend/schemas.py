@@ -214,3 +214,24 @@ class AdminPasswordChange(BaseModel):
     new_password: str = Field(min_length=4, max_length=128)
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
 
+
+class AdminTeacherCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    username: str = Field(min_length=2, max_length=80)
+    email: Optional[str] = Field(default=None, max_length=120)
+    password: str = Field(min_length=4, max_length=128)
+    specialty: str = Field(default="O'qituvchi", max_length=120)
+    avatar_url: Optional[str] = Field(default=None, max_length=500)
+    is_active: bool = True
+
+
+class AdminTeacherPatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    username: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    email: Optional[str] = Field(default=None, max_length=120)
+    specialty: Optional[str] = Field(default=None, max_length=120)
+    avatar_url: Optional[str] = Field(default=None, max_length=500)
+    new_password: Optional[str] = Field(default=None, min_length=4, max_length=128)
+    is_active: Optional[bool] = None
+
+

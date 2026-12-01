@@ -139,6 +139,25 @@ class CourseEnrollment(Base):
     block = relationship("Block", backref="course_enrollments")
 
 
+class TeacherAccount(Base):
+    __tablename__ = "teachers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    username = Column(String, unique=True, index=True, nullable=False)
+    email = Column(String, nullable=True)
+    password = Column(String, nullable=False)
+    specialty = Column(String, nullable=False, default="O'qituvchi")
+    avatar_url = Column(
+        String,
+        nullable=False,
+        default="https://placehold.co/100x100/6366f1/ffffff?text=Teacher",
+    )
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_primary = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class AdminAccount(Base):
     __tablename__ = "admin_accounts"
 

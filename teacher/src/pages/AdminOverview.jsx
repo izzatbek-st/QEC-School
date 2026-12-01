@@ -120,6 +120,13 @@ const AdminOverview = () => {
       color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
       to: '/premium',
     },
+    {
+      label: "O'qituvchilar",
+      value: counts.teachers ?? 1,
+      icon: 'fa-chalkboard-user',
+      color: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
+      to: '/teachers',
+    },
   ];
 
   return (
@@ -174,6 +181,9 @@ const AdminOverview = () => {
         </div>
 
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap gap-2">
+          <Link to="/teachers" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
+            <i className="fa-solid fa-chalkboard-user mr-1.5 text-violet-300"></i>O&apos;qituvchilar ({counts.teachers ?? 1})
+          </Link>
           <Link to="/database" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
             <i className="fa-solid fa-plus mr-1.5 text-indigo-300"></i>Bloklar va mavzular
           </Link>
@@ -239,10 +249,10 @@ const AdminOverview = () => {
               </p>
             </div>
             <Link
-              to="/system"
+              to="/teachers"
               className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-100 transition shrink-0"
             >
-              Tahrirlash / Parol
+              Barcha o&apos;qituvchilar ({counts.teachers ?? 1})
             </Link>
           </div>
 

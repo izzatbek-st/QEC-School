@@ -11,6 +11,7 @@ import Settings from './pages/Settings';
 import Login from './pages/Login';
 import BlockDetails from './pages/BlockDetails';
 import AdminOverview from './pages/AdminOverview';
+import AdminTeachers from './pages/AdminTeachers';
 import AdminSystem from './pages/AdminSystem';
 import { IS_ADMIN_PANEL, AUTH_STORAGE_KEY, EXPECTED_ROLE } from './config/panelMode';
 
@@ -80,6 +81,7 @@ function App() {
           <Route path="students" element={<Students />} />
           <Route path="results" element={<Results />} />
           <Route path="premium" element={<Premium />} />
+          <Route path="teachers" element={IS_ADMIN_PANEL ? <AdminTeachers /> : <Navigate to="/" replace />} />
           <Route path="system" element={IS_ADMIN_PANEL ? <AdminSystem /> : <Navigate to="/" replace />} />
           <Route path="settings" element={<Settings />} />
         </Route>

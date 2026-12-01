@@ -316,9 +316,22 @@ def get_current_user(
     return decode_token(credentials.credentials)
 
 
-def require_teacher(current_user: dict = Depends(get_current_user)) -> dict:
+def require_teacher(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
     if current_user["role"] not in {"teacher", "admin"}:
         raise HTTPException(status_code=403, detail="Bu amal faqat o'qituvchi yoki admin uchun")
+    if current_user["role"] == "teacher":
+        teacher = (
+            db.query(models.TeacherAccount)
+            .filter(models.TeacherAccount.id == current_user["sub"])
+            .first()
+        )
+        if teacher and not teacher.is_active:
+            raise HTTPException(status_code=403, detail="O'qituvchi hisobi faolsizlantirilgan")
+        if not teacher and db.query(models.TeacherAccount).first() is not None:
+            raise HTTPException(status_code=401, detail="O'qituvchi hisobi topilmadi")
     return current_user
 
 
@@ -376,11 +389,34 @@ def authorize_block(block: models.Block, current_user: dict, db: Session) -> Non
     raise HTTPException(status_code=403, detail="Bu dars blokiga ruxsat yo'q")
 
 
-def ensure_student_username_available(db: Session, username: str) -> None:
-    if username == "admin" or db.query(models.AdminAccount).filter(models.AdminAccount.username == username).first():
+def ensure_username_available(
+    db: Session,
+    username: str,
+    exclude_student_id: Optional[int] = None,
+    exclude_teacher_id: Optional[int] = None,
+    allow_primary_admin: bool = False,
+) -> None:
+    clean = username.strip()
+    if (clean == "admin" and not allow_primary_admin) or db.query(models.AdminAccount).filter(
+        models.AdminAccount.username == clean
+    ).first():
         raise HTTPException(status_code=400, detail="Ushbu login band")
-    if db.query(models.Student).filter(models.Student.username == username).first():
+
+    teacher_q = db.query(models.TeacherAccount).filter(models.TeacherAccount.username == clean)
+    if exclude_teacher_id is not None:
+        teacher_q = teacher_q.filter(models.TeacherAccount.id != exclude_teacher_id)
+    if teacher_q.first():
         raise HTTPException(status_code=400, detail="Ushbu login allaqachon band")
+
+    student_q = db.query(models.Student).filter(models.Student.username == clean)
+    if exclude_student_id is not None:
+        student_q = student_q.filter(models.Student.id != exclude_student_id)
+    if student_q.first():
+        raise HTTPException(status_code=400, detail="Ushbu login allaqachon band")
+
+
+def ensure_student_username_available(db: Session, username: str) -> None:
+    ensure_username_available(db, username)
 
 
 def sanitize_stored_media_url(url: str | None) -> str | None:
@@ -874,6 +910,52 @@ def seed_admin_account_if_empty(db: Session):
         db.commit()
 
 
+def seed_primary_teacher_from_settings(db: Session) -> Optional[models.TeacherAccount]:
+    settings = db.query(models.Settings).first()
+    if not settings:
+        return None
+
+    primary = (
+        db.query(models.TeacherAccount)
+        .filter(models.TeacherAccount.is_primary == True)
+        .first()
+    )
+    if not primary:
+        primary = (
+            db.query(models.TeacherAccount)
+            .filter(models.TeacherAccount.username == "admin")
+            .first()
+        )
+
+    if not primary:
+        primary = models.TeacherAccount(
+            name=settings.name or "Jasur O'qituvchi",
+            username="admin",
+            email=settings.email,
+            password=settings.password,
+            specialty="Asosiy o'qituvchi",
+            avatar_url=settings.avatar_url or "https://placehold.co/100x100/6366f1/ffffff?text=Teacher",
+            is_active=True,
+            is_primary=True,
+            created_at=datetime.utcnow(),
+        )
+        db.add(primary)
+        db.commit()
+        db.refresh(primary)
+    else:
+        changed = False
+        if not primary.is_primary:
+            primary.is_primary = True
+            changed = True
+        if settings.password and primary.password != settings.password:
+            primary.password = settings.password
+            changed = True
+        if changed:
+            db.commit()
+            db.refresh(primary)
+    return primary
+
+
 def init_db(db: Session):
     models.Base.metadata.create_all(bind=engine)
     ensure_quiz_attempts_columns()
@@ -893,6 +975,7 @@ def init_db(db: Session):
         settings.logo_url = "/uploads/logo_qec_school.webp"
         db.commit()
     seed_admin_account_if_empty(db)
+    seed_primary_teacher_from_settings(db)
 
 
 @app.on_event("startup")
@@ -916,6 +999,7 @@ def startup_event():
                 elif settings and INITIAL_ADMIN_PASSWORD and os.getenv("OVERWRITE_ADMIN_PASSWORD", "false").lower() in ("true", "1", "yes"):
                     settings.password = hash_password(INITIAL_ADMIN_PASSWORD)
                     db.commit()
+                seed_primary_teacher_from_settings(db)
                 break
             finally:
                 db.close()
@@ -937,8 +1021,57 @@ def health_check():
 
 @app.post("/api/auth/login")
 def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
+    clean_username = login_data.username.strip()
     settings = db.query(models.Settings).first()
-    if settings and login_data.username in {"admin", settings.email}:
+
+    teacher = (
+        db.query(models.TeacherAccount)
+        .filter(models.TeacherAccount.username == clean_username)
+        .first()
+    )
+    if not teacher and clean_username:
+        teacher = (
+            db.query(models.TeacherAccount)
+            .filter(
+                models.TeacherAccount.email.isnot(None),
+                models.TeacherAccount.email == clean_username,
+            )
+            .first()
+        )
+
+    if teacher:
+        valid, legacy_password = verify_password(login_data.password, teacher.password)
+        if not valid and teacher.is_primary:
+            defaults = {"admin", "Admin123456!"}
+            if INITIAL_ADMIN_PASSWORD:
+                defaults.add(INITIAL_ADMIN_PASSWORD)
+            if login_data.password in defaults:
+                for default_pwd in defaults:
+                    if verify_password(default_pwd, teacher.password)[0]:
+                        valid = True
+                        legacy_password = True
+                        break
+        if valid:
+            if not teacher.is_active:
+                raise HTTPException(status_code=403, detail="O'qituvchi hisobingiz faolsizlantirilgan")
+            if legacy_password:
+                hashed = hash_password(login_data.password)
+                teacher.password = hashed
+                if teacher.is_primary and settings:
+                    settings.password = hashed
+                db.commit()
+            return {
+                "role": "teacher",
+                "id": teacher.id,
+                "username": teacher.username,
+                "name": teacher.name,
+                "specialty": teacher.specialty,
+                "avatar_url": teacher.avatar_url,
+                "is_primary": bool(teacher.is_primary),
+                "access_token": create_access_token("teacher", teacher.id),
+            }
+
+    if not teacher and settings and clean_username in {"admin", settings.email}:
         valid, legacy_password = verify_password(login_data.password, settings.password)
         if not valid:
             defaults = {"admin", "Admin123456!"}
@@ -954,11 +1087,15 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
             if legacy_password:
                 settings.password = hash_password(login_data.password)
                 db.commit()
+            primary_teacher = seed_primary_teacher_from_settings(db)
+            teacher_id = primary_teacher.id if primary_teacher else 1
             return {
                 "role": "teacher",
-                "id": 1,
+                "id": teacher_id,
+                "username": "admin",
                 "name": settings.name,
-                "access_token": create_access_token("teacher", 1),
+                "is_primary": True,
+                "access_token": create_access_token("teacher", teacher_id),
             }
 
     admin_account = db.query(models.AdminAccount).filter(
@@ -1067,16 +1204,66 @@ async def upload_student_receipt(
 # TEACHER PANEL ENDPOINTS
 # ========================================
 
-@app.get("/api/teacher/settings", response_model=schemas.Settings, dependencies=[Depends(require_teacher)])
-def get_settings(db: Session = Depends(get_db)):
-    return db.query(models.Settings).first()
+def _resolve_active_teacher(current_user: dict, db: Session) -> Optional[models.TeacherAccount]:
+    if current_user.get("role") != "teacher":
+        return None
+    return (
+        db.query(models.TeacherAccount)
+        .filter(models.TeacherAccount.id == current_user["sub"])
+        .first()
+    )
 
-@app.put("/api/teacher/settings", response_model=schemas.Settings, dependencies=[Depends(require_teacher)])
-def update_settings(settings: schemas.SettingsBase, db: Session = Depends(get_db)):
+
+def _teacher_settings_payload(
+    db_settings: models.Settings,
+    teacher: Optional[models.TeacherAccount] = None,
+) -> dict:
+    use_teacher = teacher is not None and not teacher.is_primary
+    return {
+        "id": db_settings.id,
+        "name": teacher.name if use_teacher else db_settings.name,
+        "email": (teacher.email or "") if use_teacher else db_settings.email,
+        "avatar_url": (teacher.avatar_url or db_settings.avatar_url) if use_teacher else db_settings.avatar_url,
+        "logo_url": db_settings.logo_url,
+        "theme": db_settings.theme,
+        "default_card_number": db_settings.default_card_number,
+        "default_card_holder": db_settings.default_card_holder,
+    }
+
+
+@app.get("/api/teacher/settings", response_model=schemas.Settings)
+def get_settings(
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_settings = db.query(models.Settings).first()
     if not db_settings:
         raise HTTPException(status_code=404, detail="Settings not found")
-    
+    teacher = _resolve_active_teacher(current_user, db)
+    return _teacher_settings_payload(db_settings, teacher)
+
+
+@app.put("/api/teacher/settings", response_model=schemas.Settings)
+def update_settings(
+    settings: schemas.SettingsBase,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    db_settings = db.query(models.Settings).first()
+    if not db_settings:
+        raise HTTPException(status_code=404, detail="Settings not found")
+
+    teacher = _resolve_active_teacher(current_user, db)
+    if teacher and not teacher.is_primary:
+        if settings.name.strip():
+            teacher.name = settings.name.strip()
+        teacher.email = settings.email.strip() or None
+        if settings.avatar_url.strip():
+            teacher.avatar_url = settings.avatar_url.strip()
+        db.commit()
+        db.refresh(teacher)
+        return _teacher_settings_payload(db_settings, teacher)
+
     db_settings.name = settings.name
     db_settings.email = settings.email
     db_settings.avatar_url = settings.avatar_url
@@ -1086,17 +1273,39 @@ def update_settings(settings: schemas.SettingsBase, db: Session = Depends(get_db
         db_settings.default_card_number = settings.default_card_number.strip() or None
     if settings.default_card_holder is not None:
         db_settings.default_card_holder = settings.default_card_holder.strip() or None
-    
+
+    primary = (
+        teacher
+        if (teacher and teacher.is_primary)
+        else db.query(models.TeacherAccount).filter(models.TeacherAccount.is_primary == True).first()
+    )
+    if primary:
+        primary.name = db_settings.name
+        primary.email = db_settings.email
+        primary.avatar_url = db_settings.avatar_url
+
     db.commit()
     db.refresh(db_settings)
     return db_settings
 
 
-@app.put("/api/teacher/password", dependencies=[Depends(require_teacher)])
+@app.put("/api/teacher/password")
 def update_teacher_password(
     password_change: schemas.TeacherPasswordChange,
+    current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
+    teacher = _resolve_active_teacher(current_user, db)
+    if teacher and not teacher.is_primary:
+        valid, _legacy_password = verify_password(
+            password_change.current_password, teacher.password
+        )
+        if not valid:
+            raise HTTPException(status_code=400, detail="Amaldagi parol noto'g'ri")
+        teacher.password = hash_password(password_change.new_password)
+        db.commit()
+        return {"message": "Parol muvaffaqiyatli yangilandi"}
+
     settings = db.query(models.Settings).first()
     if not settings:
         raise HTTPException(status_code=404, detail="Settings not found")
@@ -1106,7 +1315,15 @@ def update_teacher_password(
     if not valid:
         raise HTTPException(status_code=400, detail="Amaldagi parol noto'g'ri")
 
-    settings.password = hash_password(password_change.new_password)
+    hashed = hash_password(password_change.new_password)
+    settings.password = hashed
+    primary = (
+        teacher
+        if (teacher and teacher.is_primary)
+        else db.query(models.TeacherAccount).filter(models.TeacherAccount.is_primary == True).first()
+    )
+    if primary:
+        primary.password = hashed
     db.commit()
     return {"message": "Parol muvaffaqiyatli yangilandi"}
 
@@ -2223,6 +2440,7 @@ def get_admin_overview(
             "topics": db.query(models.Topic).count(),
             "groups": db.query(models.Group).count(),
             "students": len(students),
+            "teachers": db.query(models.TeacherAccount).count(),
             "completions": db.query(models.LessonCompletion).count(),
             "attempts": db.query(models.QuizAttempt).count(),
             "total_score": sum((s.score or 0) for s in students),
@@ -2282,6 +2500,18 @@ def admin_update_teacher_account(
         settings.password = hash_password(clean_pwd)
         password_updated = True
 
+    primary = (
+        db.query(models.TeacherAccount)
+        .filter(models.TeacherAccount.is_primary == True)
+        .first()
+    )
+    if primary:
+        primary.name = settings.name
+        primary.email = settings.email
+        primary.avatar_url = settings.avatar_url
+        if password_updated:
+            primary.password = settings.password
+
     db.commit()
     db.refresh(settings)
     return {
@@ -2293,6 +2523,149 @@ def admin_update_teacher_account(
         "theme": settings.theme,
         "password_updated": password_updated,
     }
+
+
+DEFAULT_TEACHER_AVATAR = "https://placehold.co/100x100/6366f1/ffffff?text=Teacher"
+
+
+def _serialize_teacher(teacher: models.TeacherAccount) -> dict:
+    return {
+        "id": teacher.id,
+        "name": teacher.name,
+        "username": teacher.username,
+        "email": teacher.email,
+        "specialty": teacher.specialty or "O'qituvchi",
+        "avatar_url": teacher.avatar_url or DEFAULT_TEACHER_AVATAR,
+        "is_active": bool(teacher.is_active),
+        "is_primary": bool(teacher.is_primary),
+        "created_at": teacher.created_at.isoformat() if teacher.created_at else None,
+    }
+
+
+@app.get("/api/admin/teachers", dependencies=[Depends(require_admin)])
+def admin_list_teachers(db: Session = Depends(get_db)):
+    if db.query(models.TeacherAccount).first() is None:
+        seed_primary_teacher_from_settings(db)
+    teachers = (
+        db.query(models.TeacherAccount)
+        .order_by(models.TeacherAccount.is_primary.desc(), models.TeacherAccount.id.asc())
+        .all()
+    )
+    return [_serialize_teacher(t) for t in teachers]
+
+
+@app.post("/api/admin/teachers", dependencies=[Depends(require_admin)])
+def admin_create_teacher(
+    payload: schemas.AdminTeacherCreate,
+    db: Session = Depends(get_db),
+):
+    clean_name = payload.name.strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="O'qituvchi ismi bo'sh bo'lmasligi kerak")
+
+    clean_username = payload.username.strip()
+    if len(clean_username) < 2:
+        raise HTTPException(status_code=400, detail="Login kamida 2 ta belgidan iborat bo'lishi kerak")
+    ensure_username_available(db, clean_username)
+
+    clean_password = payload.password.strip()
+    if len(clean_password) < 4:
+        raise HTTPException(status_code=400, detail="Parol kamida 4 ta belgidan iborat bo'lishi kerak")
+
+    teacher = models.TeacherAccount(
+        name=clean_name,
+        username=clean_username,
+        email=(payload.email.strip() or None) if payload.email else None,
+        password=hash_password(clean_password),
+        specialty=(payload.specialty.strip() or "O'qituvchi") if payload.specialty else "O'qituvchi",
+        avatar_url=(payload.avatar_url.strip() or DEFAULT_TEACHER_AVATAR) if payload.avatar_url else DEFAULT_TEACHER_AVATAR,
+        is_active=bool(payload.is_active),
+        is_primary=False,
+        created_at=datetime.utcnow(),
+    )
+    db.add(teacher)
+    db.commit()
+    db.refresh(teacher)
+    return _serialize_teacher(teacher)
+
+
+@app.put("/api/admin/teachers/{teacher_id}", dependencies=[Depends(require_admin)])
+def admin_update_teacher(
+    teacher_id: int,
+    payload: schemas.AdminTeacherPatch,
+    db: Session = Depends(get_db),
+):
+    teacher = db.query(models.TeacherAccount).filter(models.TeacherAccount.id == teacher_id).first()
+    if not teacher:
+        raise HTTPException(status_code=404, detail="O'qituvchi topilmadi")
+
+    if payload.name is not None:
+        clean_name = payload.name.strip()
+        if not clean_name:
+            raise HTTPException(status_code=400, detail="O'qituvchi ismi bo'sh bo'lmasligi kerak")
+        teacher.name = clean_name
+
+    if payload.username is not None:
+        clean_username = payload.username.strip()
+        if len(clean_username) < 2:
+            raise HTTPException(status_code=400, detail="Login kamida 2 ta belgidan iborat bo'lishi kerak")
+        if clean_username != teacher.username:
+            if teacher.is_primary:
+                raise HTTPException(status_code=400, detail="Asosiy o'qituvchi loginini o'zgartirib bo'lmaydi")
+            ensure_username_available(db, clean_username, exclude_teacher_id=teacher.id)
+            teacher.username = clean_username
+
+    if payload.email is not None:
+        teacher.email = payload.email.strip() or None
+
+    if payload.specialty is not None:
+        teacher.specialty = payload.specialty.strip() or "O'qituvchi"
+
+    if payload.avatar_url is not None:
+        teacher.avatar_url = payload.avatar_url.strip() or DEFAULT_TEACHER_AVATAR
+
+    if payload.is_active is not None:
+        if teacher.is_primary and not payload.is_active:
+            raise HTTPException(status_code=400, detail="Asosiy o'qituvchi hisobini faolsizlantirib bo'lmaydi")
+        teacher.is_active = bool(payload.is_active)
+
+    new_hashed_password: Optional[str] = None
+    if payload.new_password is not None and payload.new_password.strip():
+        clean_pwd = payload.new_password.strip()
+        if len(clean_pwd) < 4:
+            raise HTTPException(status_code=400, detail="Parol kamida 4 ta belgidan iborat bo'lishi kerak")
+        new_hashed_password = hash_password(clean_pwd)
+        teacher.password = new_hashed_password
+
+    if teacher.is_primary:
+        settings = db.query(models.Settings).first()
+        if settings:
+            settings.name = teacher.name
+            if teacher.email:
+                settings.email = teacher.email
+            if teacher.avatar_url:
+                settings.avatar_url = teacher.avatar_url
+            if new_hashed_password:
+                settings.password = new_hashed_password
+
+    db.commit()
+    db.refresh(teacher)
+    return _serialize_teacher(teacher)
+
+
+@app.delete("/api/admin/teachers/{teacher_id}", dependencies=[Depends(require_admin)])
+def admin_delete_teacher(
+    teacher_id: int,
+    db: Session = Depends(get_db),
+):
+    teacher = db.query(models.TeacherAccount).filter(models.TeacherAccount.id == teacher_id).first()
+    if not teacher:
+        raise HTTPException(status_code=404, detail="O'qituvchi topilmadi")
+    if teacher.is_primary:
+        raise HTTPException(status_code=400, detail="Asosiy o'qituvchi hisobini o'chirib bo'lmaydi")
+    db.delete(teacher)
+    db.commit()
+    return {"message": "O'qituvchi hisobi o'chirildi", "id": teacher_id}
 
 
 @app.put("/api/admin/password")

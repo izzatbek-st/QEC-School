@@ -16,12 +16,13 @@ const TEACHER_LINKS = [
 
 const ADMIN_LINKS = [
   { to: '/', end: true, icon: 'fa-shield-halved', label: 'Boshqaruv' },
+  { to: '/teachers', icon: 'fa-chalkboard-user', label: "O'qituvchilar" },
   { to: '/database', icon: 'fa-database', label: 'Mavzu bloklari' },
   { to: '/premium', icon: 'fa-crown', label: 'Premium kurslar' },
   { to: '/groups', icon: 'fa-user-group', label: 'Guruhlar' },
   { to: '/students', icon: 'fa-graduation-cap', label: "O'quvchilar" },
   { to: '/results', icon: 'fa-trophy', label: 'Natijalar' },
-  { to: '/system', icon: 'fa-sliders', label: "O'qituvchi & Tizim" },
+  { to: '/system', icon: 'fa-sliders', label: "Tizim & Parollar" },
   { to: '/settings', icon: 'fa-gear', label: 'Platforma sozlamalari' },
 ];
 
