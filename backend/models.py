@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, String, ForeignKey, Table, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, ForeignKey, Table, UniqueConstraint
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -20,6 +20,8 @@ class Settings(Base):
     avatar_url = Column(String, default="https://placehold.co/100x100/6366f1/ffffff?text=Teacher")
     logo_url = Column(String, default="/uploads/logo_qec_school.webp")
     theme = Column(String, default="light")
+    default_card_number = Column(String, nullable=True)
+    default_card_holder = Column(String, nullable=True)
 
 class Block(Base):
     __tablename__ = "blocks"
@@ -30,6 +32,11 @@ class Block(Base):
     topics = Column(Integer, default=0)
     badge = Column(String)
     badge_class = Column(String)
+    access_mode = Column(String, nullable=False, default="groups")  # groups | free_all | premium
+    price_uzs = Column(Integer, nullable=False, default=0)
+    payment_card_number = Column(String, nullable=True)
+    payment_card_holder = Column(String, nullable=True)
+    auto_unlock = Column(Boolean, nullable=False, default=True)
     
     topics_list = relationship("Topic", back_populates="block", cascade="all, delete-orphan")
     groups = relationship("Group", secondary=block_group_association, back_populates="blocks")
@@ -107,6 +114,29 @@ class LessonCompletion(Base):
 
     student = relationship("Student", backref="lesson_completions")
     topic = relationship("Topic", backref="lesson_completions")
+
+
+class CourseEnrollment(Base):
+    __tablename__ = "course_enrollments"
+    __table_args__ = (
+        UniqueConstraint("student_id", "block_id", name="uq_student_block_enrollment"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
+    block_id = Column(Integer, ForeignKey("blocks.id"), nullable=False, index=True)
+    price_paid = Column(Integer, nullable=False, default=0)
+    target_card_number = Column(String, nullable=True)
+    payer_card_last4 = Column(String, nullable=True)
+    payer_name = Column(String, nullable=True)
+    receipt_url = Column(String, nullable=True)
+    note = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="active")  # active | pending | rejected
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    student = relationship("Student", backref="course_enrollments")
+    block = relationship("Block", backref="course_enrollments")
 
 
 class AdminAccount(Base):

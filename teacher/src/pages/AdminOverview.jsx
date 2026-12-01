@@ -114,11 +114,11 @@ const AdminOverview = () => {
       to: '/results',
     },
     {
-      label: 'Jami XP ballar',
-      value: (counts.total_score ?? 0).toLocaleString(),
-      icon: 'fa-star',
+      label: 'Premium kurslar',
+      value: counts.premium_courses ?? 0,
+      icon: 'fa-crown',
       color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
-      to: '/results',
+      to: '/premium',
     },
   ];
 

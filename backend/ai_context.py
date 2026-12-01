@@ -164,7 +164,22 @@ def build_platform_knowledge_context(
         blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
     else:
         student = db.query(models.Student).filter(models.Student.id == user_id).first()
-        blocks = list(student.group.blocks) if (student and student.group) else []
+        group_ids = {b.id for b in student.group.blocks} if (student and student.group) else set()
+        enrolled_ids = {
+            e.block_id
+            for e in db.query(models.CourseEnrollment)
+            .filter(
+                models.CourseEnrollment.student_id == user_id,
+                models.CourseEnrollment.status == "active",
+            )
+            .all()
+        }
+        all_blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
+        blocks = [
+            b
+            for b in all_blocks
+            if (b.access_mode == "free_all" or b.id in group_ids or b.id in enrolled_ids)
+        ]
 
     if not blocks:
         return "Platformada hozircha sizga ruxsat etilgan mavzu bloklari mavjud emas."

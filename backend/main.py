@@ -333,14 +333,47 @@ def authorize_student(student_id: int, current_user: dict) -> None:
         raise HTTPException(status_code=403, detail="Bu o'quvchi ma'lumotlariga ruxsat yo'q")
 
 
+def get_student_accessible_blocks(student: Optional[models.Student], db: Session) -> List[models.Block]:
+    if not student:
+        return []
+    group_ids = {b.id for b in student.group.blocks} if student.group else set()
+    enrolled_ids = {
+        e.block_id
+        for e in db.query(models.CourseEnrollment)
+        .filter(
+            models.CourseEnrollment.student_id == student.id,
+            models.CourseEnrollment.status == "active",
+        )
+        .all()
+    }
+    all_blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
+    return [
+        b
+        for b in all_blocks
+        if (b.access_mode == "free_all" or b.id in group_ids or b.id in enrolled_ids)
+    ]
+
+
 def authorize_block(block: models.Block, current_user: dict, db: Session) -> None:
     if current_user["role"] in {"teacher", "admin"}:
+        return
+    if block.access_mode == "free_all":
         return
     student = db.query(models.Student).filter(
         models.Student.id == current_user["sub"]
     ).first()
-    if not student or not student.group or block not in student.group.blocks:
+    if not student:
         raise HTTPException(status_code=403, detail="Bu dars blokiga ruxsat yo'q")
+    if student.group and block in student.group.blocks:
+        return
+    enrolled = db.query(models.CourseEnrollment).filter(
+        models.CourseEnrollment.student_id == student.id,
+        models.CourseEnrollment.block_id == block.id,
+        models.CourseEnrollment.status == "active",
+    ).first()
+    if enrolled:
+        return
+    raise HTTPException(status_code=403, detail="Bu dars blokiga ruxsat yo'q")
 
 
 def ensure_student_username_available(db: Session, username: str) -> None:
@@ -528,6 +561,29 @@ def ensure_quiz_attempts_columns():
                 cursor.execute("DROP TABLE IF EXISTS market_purchases")
                 cursor.execute("DROP TABLE IF EXISTS coin_transactions")
                 cursor.execute("DROP TABLE IF EXISTS market_items")
+
+                cursor.execute("PRAGMA table_info(blocks)")
+                b_cols = [row[1] for row in cursor.fetchall()]
+                if b_cols:
+                    if "access_mode" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN access_mode TEXT NOT NULL DEFAULT 'groups'")
+                    if "price_uzs" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN price_uzs INTEGER NOT NULL DEFAULT 0")
+                    if "payment_card_number" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN payment_card_number TEXT")
+                    if "payment_card_holder" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN payment_card_holder TEXT")
+                    if "auto_unlock" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN auto_unlock BOOLEAN NOT NULL DEFAULT 1")
+
+                cursor.execute("PRAGMA table_info(settings)")
+                st_cols = [row[1] for row in cursor.fetchall()]
+                if st_cols:
+                    if "default_card_number" not in st_cols:
+                        cursor.execute("ALTER TABLE settings ADD COLUMN default_card_number TEXT")
+                    if "default_card_holder" not in st_cols:
+                        cursor.execute("ALTER TABLE settings ADD COLUMN default_card_holder TEXT")
+
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -550,6 +606,13 @@ def ensure_quiz_attempts_columns():
                 conn.execute(text("DROP TABLE IF EXISTS market_purchases"))
                 conn.execute(text("DROP TABLE IF EXISTS coin_transactions"))
                 conn.execute(text("DROP TABLE IF EXISTS market_items"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS access_mode VARCHAR NOT NULL DEFAULT 'groups'"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS price_uzs INTEGER NOT NULL DEFAULT 0"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_number VARCHAR"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_holder VARCHAR"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS auto_unlock BOOLEAN NOT NULL DEFAULT TRUE"))
+                conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_number VARCHAR"))
+                conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_holder VARCHAR"))
                 conn.execute(text("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
                         id SERIAL PRIMARY KEY,
@@ -933,6 +996,39 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
 
     raise HTTPException(status_code=401, detail="Login yoki parol noto'g'ri")
 
+async def _save_upload_file(
+    file: UploadFile,
+    allowed_types: Dict[str, str],
+    max_bytes: int,
+    max_mb_label: int,
+) -> str:
+    extension = allowed_types.get(file.content_type)
+    if not extension:
+        raise HTTPException(status_code=415, detail="Bu fayl turi qo'llab-quvvatlanmaydi")
+
+    filename = f"{uuid.uuid4().hex}{extension}"
+    file_path = UPLOADS_DIR / filename
+    total_bytes = 0
+    succeeded = False
+    try:
+        with file_path.open("wb") as output:
+            while chunk := await file.read(1024 * 1024):
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Fayl hajmi {max_mb_label} MB dan oshmasligi kerak",
+                    )
+                output.write(chunk)
+        succeeded = True
+    finally:
+        if not succeeded:
+            file_path.unlink(missing_ok=True)
+        await file.close()
+
+    return f"/uploads/{filename}"
+
+
 @app.post("/api/upload")
 async def upload_file(
     file: UploadFile = File(...),
@@ -947,29 +1043,25 @@ async def upload_file(
         "video/webm": ".webm",
         "video/ogg": ".ogv",
     }
-    extension = allowed_types.get(file.content_type)
-    if not extension:
-        raise HTTPException(status_code=415, detail="Bu fayl turi qo'llab-quvvatlanmaydi")
+    url = await _save_upload_file(file, allowed_types, 100 * 1024 * 1024, 100)
+    return {"url": url}
 
-    filename = f"{uuid.uuid4().hex}{extension}"
-    file_path = UPLOADS_DIR / filename
-    total_bytes = 0
-    max_bytes = 100 * 1024 * 1024
-    succeeded = False
-    try:
-        with file_path.open("wb") as output:
-            while chunk := await file.read(1024 * 1024):
-                total_bytes += len(chunk)
-                if total_bytes > max_bytes:
-                    raise HTTPException(status_code=413, detail="Fayl hajmi 100 MB dan oshmasligi kerak")
-                output.write(chunk)
-        succeeded = True
-    finally:
-        if not succeeded:
-            file_path.unlink(missing_ok=True)
-        await file.close()
 
-    return {"url": f"/uploads/{filename}"}
+@app.post("/api/student/premium/receipt")
+async def upload_student_receipt(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="Faqat o'quvchi chek yuklashi mumkin")
+    allowed_types = {
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/gif": ".gif",
+        "image/webp": ".webp",
+    }
+    url = await _save_upload_file(file, allowed_types, 10 * 1024 * 1024, 10)
+    return {"url": url}
 
 # ========================================
 # TEACHER PANEL ENDPOINTS
@@ -990,6 +1082,10 @@ def update_settings(settings: schemas.SettingsBase, db: Session = Depends(get_db
     db_settings.avatar_url = settings.avatar_url
     db_settings.logo_url = settings.logo_url
     db_settings.theme = settings.theme
+    if settings.default_card_number is not None:
+        db_settings.default_card_number = settings.default_card_number.strip() or None
+    if settings.default_card_holder is not None:
+        db_settings.default_card_holder = settings.default_card_holder.strip() or None
     
     db.commit()
     db.refresh(db_settings)
@@ -1035,6 +1131,40 @@ def get_dashboard(db: Session = Depends(get_db)):
 def get_blocks(db: Session = Depends(get_db)):
     return db.query(models.Block).order_by(models.Block.id.desc()).all()
 
+def _normalize_card_number(raw: Optional[str]) -> Optional[str]:
+    if not raw:
+        return None
+    cleaned = re.sub(r"\s+", " ", raw.strip())
+    return cleaned or None
+
+
+def _apply_block_pricing(
+    target: models.Block,
+    access_mode: str,
+    price_uzs: Optional[int],
+    payment_card_number: Optional[str],
+    payment_card_holder: Optional[str],
+    auto_unlock: Optional[bool],
+) -> None:
+    target.access_mode = access_mode
+    if access_mode == "premium":
+        clean_price = int(price_uzs or 0)
+        if clean_price <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Premium kurs uchun narx 0 so'mdan katta bo'lishi kerak",
+            )
+        target.price_uzs = clean_price
+        if payment_card_number is not None:
+            target.payment_card_number = _normalize_card_number(payment_card_number)
+        if payment_card_holder is not None:
+            target.payment_card_holder = payment_card_holder.strip() or None
+        if auto_unlock is not None:
+            target.auto_unlock = bool(auto_unlock)
+    else:
+        target.price_uzs = 0
+
+
 @app.post("/api/teacher/blocks", response_model=schemas.Block, dependencies=[Depends(require_teacher)])
 def create_block(block: schemas.BlockCreate, db: Session = Depends(get_db)):
     db_block = models.Block(
@@ -1043,6 +1173,14 @@ def create_block(block: schemas.BlockCreate, db: Session = Depends(get_db)):
         desc=block.desc,
         badge=block.badge,
         badge_class=block.badge_class
+    )
+    _apply_block_pricing(
+        db_block,
+        access_mode=block.access_mode or "groups",
+        price_uzs=block.price_uzs,
+        payment_card_number=block.payment_card_number,
+        payment_card_holder=block.payment_card_holder,
+        auto_unlock=block.auto_unlock if block.auto_unlock is not None else True,
     )
     
     # Assign to groups
@@ -1080,6 +1218,17 @@ def update_block(block_id: int, block_data: schemas.BlockUpdate, db: Session = D
         db_block.badge = block_data.badge
     if block_data.badge_class is not None:
         db_block.badge_class = block_data.badge_class
+
+    next_mode = block_data.access_mode if block_data.access_mode is not None else (db_block.access_mode or "groups")
+    next_price = block_data.price_uzs if block_data.price_uzs is not None else db_block.price_uzs
+    _apply_block_pricing(
+        db_block,
+        access_mode=next_mode,
+        price_uzs=next_price,
+        payment_card_number=block_data.payment_card_number,
+        payment_card_holder=block_data.payment_card_holder,
+        auto_unlock=block_data.auto_unlock,
+    )
         
     if block_data.group_ids is not None:
         groups = db.query(models.Group).filter(models.Group.id.in_(block_data.group_ids)).all()
@@ -1109,6 +1258,7 @@ def delete_block(block_id: int, db: Session = Depends(get_db)):
         db.query(models.QuizAttempt).filter(models.QuizAttempt.topic_id.in_(topic_ids)).delete(synchronize_session=False)
         db.query(models.LessonCompletion).filter(models.LessonCompletion.topic_id.in_(topic_ids)).delete(synchronize_session=False)
         db.query(models.Topic).filter(models.Topic.id.in_(topic_ids)).delete(synchronize_session=False)
+    db.query(models.CourseEnrollment).filter(models.CourseEnrollment.block_id == block_id).delete(synchronize_session=False)
     db.delete(db_block)
     db.commit()
     return {"message": "Block deleted successfully"}
@@ -1147,6 +1297,7 @@ def delete_group(group_id: int, db: Session = Depends(get_db)):
     if student_ids:
         db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id.in_(student_ids)).delete(synchronize_session=False)
+        db.query(models.CourseEnrollment).filter(models.CourseEnrollment.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.Student).filter(models.Student.id.in_(student_ids)).delete(synchronize_session=False)
     db.delete(db_group)
     db.commit()
@@ -1253,9 +1404,10 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
     db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not db_student:
         raise HTTPException(status_code=404, detail="Student not found")
-    # Clean up student quiz attempts, answers, lesson completions
+    # Clean up student quiz attempts, answers, lesson completions, premium enrollments
     db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id == student_id).delete()
     db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id == student_id).delete()
+    db.query(models.CourseEnrollment).filter(models.CourseEnrollment.student_id == student_id).delete()
     db.delete(db_student)
     db.commit()
     return {"message": "Student deleted successfully"}
@@ -1292,7 +1444,8 @@ def get_student_dashboard(
         raise HTTPException(status_code=404, detail="Student not found")
     
     group = student.group
-    blocks_count = len(group.blocks) if group else 0
+    accessible_blocks = get_student_accessible_blocks(student, db)
+    blocks_count = len(accessible_blocks)
 
     global_board = get_leaderboard_data(db)
     student_entry = next((s for s in global_board if s["id"] == student.id), None)
@@ -1343,10 +1496,8 @@ def get_student_blocks(
     student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
-    
-    if not student.group:
-        return []
-        
+
+    accessible = get_student_accessible_blocks(student, db)
     return [
         {
             "id": block.id,
@@ -1356,10 +1507,15 @@ def get_student_blocks(
             "topics": block.topics,
             "badge": block.badge,
             "badge_class": block.badge_class,
+            "access_mode": block.access_mode or "groups",
+            "price_uzs": block.price_uzs or 0,
+            "payment_card_number": block.payment_card_number,
+            "payment_card_holder": block.payment_card_holder,
+            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
             "groups": [],
             "topics_list": [],
         }
-        for block in student.group.blocks
+        for block in accessible
     ]
 
 # ========================================
@@ -2070,6 +2226,9 @@ def get_admin_overview(
             "completions": db.query(models.LessonCompletion).count(),
             "attempts": db.query(models.QuizAttempt).count(),
             "total_score": sum((s.score or 0) for s in students),
+            "premium_courses": db.query(models.Block).filter(models.Block.access_mode == "premium").count(),
+            "active_enrollments": db.query(models.CourseEnrollment).filter(models.CourseEnrollment.status == "active").count(),
+            "pending_enrollments": db.query(models.CourseEnrollment).filter(models.CourseEnrollment.status == "pending").count(),
         },
         "recent_attempts": [
             {
@@ -2188,6 +2347,398 @@ def admin_recalculate_platform(db: Session = Depends(get_db)):
         "blocks_updated": len(blocks),
         "students_updated": len(students),
     }
+
+
+# ========================================
+# PREMIUM COURSES ENDPOINTS
+# ========================================
+
+
+def _resolve_block_payment_card(
+    block: models.Block,
+    settings: Optional[models.Settings],
+) -> tuple[str, str]:
+    block_card = _normalize_card_number(block.payment_card_number)
+    default_card = _normalize_card_number(settings.default_card_number) if settings else None
+    if block_card:
+        holder = (block.payment_card_holder or "").strip() or (
+            (settings.default_card_holder or "").strip() if settings else ""
+        )
+        return block_card, holder
+    return default_card or "", ((settings.default_card_holder or "").strip() if settings else "")
+
+
+def _serialize_enrollment(e: models.CourseEnrollment, include_student: bool = True) -> dict:
+    block = e.block
+    payload = {
+        "id": e.id,
+        "student_id": e.student_id,
+        "block_id": e.block_id,
+        "block_title": block.title if block else "O'chirilgan kurs",
+        "block_category": block.category if block else "",
+        "price_paid": e.price_paid or 0,
+        "target_card_number": e.target_card_number or "",
+        "payer_card_last4": e.payer_card_last4 or "",
+        "payer_name": e.payer_name or "",
+        "receipt_url": e.receipt_url or "",
+        "note": e.note or "",
+        "status": e.status,
+        "created_at": e.created_at.isoformat() if e.created_at else None,
+        "updated_at": e.updated_at.isoformat() if e.updated_at else None,
+    }
+    if include_student:
+        student = e.student
+        group = student.group if student else None
+        payload["student_name"] = student.name if student else "Noma'lum"
+        payload["student_username"] = student.username if student else ""
+        payload["student_initials"] = student.initials if student else ""
+        payload["student_color"] = student.color if student else "bg-indigo-100 text-indigo-600"
+        payload["group_name"] = group.name if group else "Guruhsiz"
+    return payload
+
+
+@app.get("/api/student/premium/courses")
+def get_student_premium_courses(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="Faqat o'quvchilar uchun")
+    student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+
+    settings = db.query(models.Settings).first()
+    premium_blocks = (
+        db.query(models.Block)
+        .filter(models.Block.access_mode == "premium")
+        .order_by(models.Block.id.desc())
+        .all()
+    )
+    group_block_ids = {b.id for b in student.group.blocks} if student.group else set()
+    enrollments = (
+        db.query(models.CourseEnrollment)
+        .filter(models.CourseEnrollment.student_id == student.id)
+        .all()
+    )
+    enrollments_by_block = {e.block_id: e for e in enrollments}
+
+    courses_payload = []
+    for block in premium_blocks:
+        card_num, card_holder = _resolve_block_payment_card(block, settings)
+        enr = enrollments_by_block.get(block.id)
+        in_group = block.id in group_block_ids
+        is_unlocked = in_group or (enr is not None and enr.status == "active")
+        unlocked_via = "group" if in_group else ("purchase" if (enr and enr.status == "active") else None)
+        courses_payload.append({
+            "id": block.id,
+            "title": block.title,
+            "category": block.category,
+            "desc": block.desc,
+            "topics": len(block.topics_list) if block.topics_list is not None else (block.topics or 0),
+            "badge": block.badge,
+            "badge_class": block.badge_class,
+            "price_uzs": block.price_uzs or 0,
+            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
+            "payment_card_number": card_num,
+            "payment_card_holder": card_holder,
+            "has_payment_card": bool(card_num),
+            "is_unlocked": is_unlocked,
+            "unlocked_via": unlocked_via,
+            "enrollment_status": enr.status if enr else None,
+            "enrollment_note": enr.note if enr else None,
+        })
+
+    return {
+        "default_card_number": (settings.default_card_number or "") if settings else "",
+        "default_card_holder": (settings.default_card_holder or "") if settings else "",
+        "courses": courses_payload,
+    }
+
+
+@app.post("/api/student/premium/purchase/{block_id}")
+def purchase_premium_course(
+    block_id: int,
+    payload: schemas.PremiumCheckoutRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="Faqat o'quvchilar uchun")
+    student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+
+    block = db.query(models.Block).filter(models.Block.id == block_id).first()
+    if not block:
+        raise HTTPException(status_code=404, detail="Kurs topilmadi")
+    if block.access_mode != "premium" or (block.price_uzs or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Ushbu blok pulli premium kurs emas")
+    if student.group and block in student.group.blocks:
+        raise HTTPException(status_code=400, detail="Bu kurs sizning guruhingizga bepul ochilgan")
+
+    existing = (
+        db.query(models.CourseEnrollment)
+        .filter(
+            models.CourseEnrollment.student_id == student.id,
+            models.CourseEnrollment.block_id == block.id,
+        )
+        .first()
+    )
+    if existing and existing.status == "active":
+        raise HTTPException(status_code=400, detail="Siz bu kursni allaqachon sotib olgansiz")
+
+    settings = db.query(models.Settings).first()
+    card_num, _card_holder = _resolve_block_payment_card(block, settings)
+    if not card_num:
+        raise HTTPException(
+            status_code=400,
+            detail="Ushbu kursga hali admin tomonidan to'lov kartasi biriktirilmagan. Admin yoki o'qituvchiga murojaat qiling.",
+        )
+
+    last4_digits = re.sub(r"\D", "", payload.payer_card_last4 or "")[-4:]
+    if payload.payment_method == "card_form" and len(last4_digits) < 4:
+        raise HTTPException(status_code=400, detail="Karta raqamining oxirgi 4 ta raqamini kiriting")
+
+    clean_payer_name = (payload.payer_name or "").strip()[:120] or student.name
+    clean_receipt = sanitize_stored_media_url(payload.receipt_url) if payload.receipt_url else None
+    clean_note = (payload.note or "").strip()[:300] or None
+    now = datetime.utcnow()
+    new_status = "active" if (block.auto_unlock is None or block.auto_unlock) else "pending"
+
+    if existing:
+        existing.price_paid = block.price_uzs or 0
+        existing.target_card_number = card_num
+        existing.payer_card_last4 = last4_digits or None
+        existing.payer_name = clean_payer_name
+        existing.receipt_url = clean_receipt
+        existing.note = clean_note
+        existing.status = new_status
+        existing.updated_at = now
+        enrollment = existing
+    else:
+        enrollment = models.CourseEnrollment(
+            student_id=student.id,
+            block_id=block.id,
+            price_paid=block.price_uzs or 0,
+            target_card_number=card_num,
+            payer_card_last4=last4_digits or None,
+            payer_name=clean_payer_name,
+            receipt_url=clean_receipt,
+            note=clean_note,
+            status=new_status,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(enrollment)
+
+    db.commit()
+    db.refresh(enrollment)
+    return {
+        "message": (
+            f"«{block.title}» kursi muvaffaqiyatli sotib olindi va Mavzular bazasiga qo'shildi!"
+            if new_status == "active"
+            else f"«{block.title}» uchun to'lov so'rovingiz yuborildi. Admin tasdiqlagach Mavzular bazasiga qo'shiladi."
+        ),
+        "unlocked": new_status == "active",
+        "status": new_status,
+        "enrollment": _serialize_enrollment(enrollment, include_student=True),
+    }
+
+
+@app.get("/api/teacher/premium/overview", dependencies=[Depends(require_teacher)])
+def get_teacher_premium_overview(db: Session = Depends(get_db)):
+    settings = db.query(models.Settings).first()
+    premium_blocks = (
+        db.query(models.Block)
+        .filter(models.Block.access_mode == "premium")
+        .order_by(models.Block.id.desc())
+        .all()
+    )
+    enrollments = (
+        db.query(models.CourseEnrollment)
+        .order_by(models.CourseEnrollment.updated_at.desc(), models.CourseEnrollment.id.desc())
+        .all()
+    )
+
+    stats_by_block: Dict[int, Dict[str, int]] = {}
+    for enr in enrollments:
+        bucket = stats_by_block.setdefault(enr.block_id, {"active": 0, "pending": 0, "revenue": 0})
+        if enr.status == "active":
+            bucket["active"] += 1
+            bucket["revenue"] += enr.price_paid or 0
+        elif enr.status == "pending":
+            bucket["pending"] += 1
+
+    courses = []
+    for block in premium_blocks:
+        effective_card, effective_holder = _resolve_block_payment_card(block, settings)
+        stat = stats_by_block.get(block.id, {"active": 0, "pending": 0, "revenue": 0})
+        courses.append({
+            "id": block.id,
+            "title": block.title,
+            "category": block.category,
+            "desc": block.desc,
+            "badge": block.badge,
+            "badge_class": block.badge_class,
+            "topics": len(block.topics_list) if block.topics_list is not None else (block.topics or 0),
+            "access_mode": block.access_mode or "premium",
+            "price_uzs": block.price_uzs or 0,
+            "payment_card_number": block.payment_card_number or "",
+            "payment_card_holder": block.payment_card_holder or "",
+            "effective_card_number": effective_card,
+            "effective_card_holder": effective_holder,
+            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
+            "enrolled_count": stat["active"],
+            "pending_count": stat["pending"],
+            "revenue_uzs": stat["revenue"],
+        })
+
+    students = db.query(models.Student).order_by(models.Student.name.asc()).all()
+    return {
+        "default_card_number": (settings.default_card_number or "") if settings else "",
+        "default_card_holder": (settings.default_card_holder or "") if settings else "",
+        "courses": courses,
+        "enrollments": [_serialize_enrollment(e, include_student=True) for e in enrollments],
+        "students": [
+            {
+                "id": s.id,
+                "name": s.name,
+                "username": s.username,
+                "group_name": s.group.name if s.group else "Guruhsiz",
+            }
+            for s in students
+        ],
+    }
+
+
+@app.put("/api/teacher/premium/card-config", dependencies=[Depends(require_teacher)])
+def update_premium_default_card(
+    payload: schemas.PremiumCardConfigUpdate,
+    db: Session = Depends(get_db),
+):
+    settings = db.query(models.Settings).first()
+    if not settings:
+        raise HTTPException(status_code=404, detail="Settings topilmadi")
+    settings.default_card_number = _normalize_card_number(payload.default_card_number)
+    settings.default_card_holder = (payload.default_card_holder or "").strip() or None
+    db.commit()
+    db.refresh(settings)
+    return {
+        "message": "Asosiy to'lov kartasi saqlandi",
+        "default_card_number": settings.default_card_number or "",
+        "default_card_holder": settings.default_card_holder or "",
+    }
+
+
+@app.put("/api/teacher/premium/courses/{block_id}/card", dependencies=[Depends(require_teacher)])
+def update_premium_course_card(
+    block_id: int,
+    payload: schemas.CourseCardUpdate,
+    db: Session = Depends(get_db),
+):
+    block = db.query(models.Block).filter(models.Block.id == block_id).first()
+    if not block:
+        raise HTTPException(status_code=404, detail="Kurs topilmadi")
+
+    next_mode = payload.access_mode if payload.access_mode is not None else (block.access_mode or "premium")
+    next_price = payload.price_uzs if payload.price_uzs is not None else block.price_uzs
+    _apply_block_pricing(
+        block,
+        access_mode=next_mode,
+        price_uzs=next_price,
+        payment_card_number=payload.payment_card_number,
+        payment_card_holder=payload.payment_card_holder,
+        auto_unlock=payload.auto_unlock,
+    )
+    db.commit()
+    db.refresh(block)
+    settings = db.query(models.Settings).first()
+    effective_card, effective_holder = _resolve_block_payment_card(block, settings)
+    return {
+        "id": block.id,
+        "access_mode": block.access_mode,
+        "price_uzs": block.price_uzs,
+        "payment_card_number": block.payment_card_number or "",
+        "payment_card_holder": block.payment_card_holder or "",
+        "effective_card_number": effective_card,
+        "effective_card_holder": effective_holder,
+        "auto_unlock": block.auto_unlock,
+    }
+
+
+@app.post("/api/teacher/premium/enrollments", dependencies=[Depends(require_teacher)])
+def grant_manual_enrollment(
+    payload: schemas.ManualEnrollmentCreate,
+    db: Session = Depends(get_db),
+):
+    student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+    block = db.query(models.Block).filter(models.Block.id == payload.block_id).first()
+    if not block:
+        raise HTTPException(status_code=404, detail="Kurs bloki topilmadi")
+
+    now = datetime.utcnow()
+    existing = (
+        db.query(models.CourseEnrollment)
+        .filter(
+            models.CourseEnrollment.student_id == student.id,
+            models.CourseEnrollment.block_id == block.id,
+        )
+        .first()
+    )
+    clean_note = (payload.note or "").strip()[:300] or "Admin/O'qituvchi tomonidan ochildi"
+    if existing:
+        existing.status = "active"
+        existing.note = clean_note
+        existing.updated_at = now
+        enrollment = existing
+    else:
+        enrollment = models.CourseEnrollment(
+            student_id=student.id,
+            block_id=block.id,
+            price_paid=0,
+            note=clean_note,
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(enrollment)
+
+    db.commit()
+    db.refresh(enrollment)
+    return _serialize_enrollment(enrollment, include_student=True)
+
+
+@app.put("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_teacher)])
+def update_enrollment_status(
+    enrollment_id: int,
+    payload: schemas.PremiumEnrollmentStatusUpdate,
+    db: Session = Depends(get_db),
+):
+    enr = db.query(models.CourseEnrollment).filter(models.CourseEnrollment.id == enrollment_id).first()
+    if not enr:
+        raise HTTPException(status_code=404, detail="Yozuv topilmadi")
+    enr.status = payload.status
+    if payload.note is not None:
+        clean_note = payload.note.strip()[:300]
+        if clean_note:
+            enr.note = clean_note
+    enr.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(enr)
+    return _serialize_enrollment(enr, include_student=True)
+
+
+@app.delete("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_teacher)])
+def delete_enrollment(enrollment_id: int, db: Session = Depends(get_db)):
+    enr = db.query(models.CourseEnrollment).filter(models.CourseEnrollment.id == enrollment_id).first()
+    if not enr:
+        raise HTTPException(status_code=404, detail="Yozuv topilmadi")
+    db.delete(enr)
+    db.commit()
+    return {"message": "Kursga ruxsat bekor qilindi"}
 
 
 if __name__ == "__main__":

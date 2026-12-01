@@ -43,8 +43,15 @@ const Database = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">O'quv Bloklari</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Sizning guruhingiz uchun ruxsat etilgan mavzular ro'yxati.</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Sizning guruhingizga biriktirilgan, bepul yoki sotib olingan premium mavzular ro'yxati.</p>
         </div>
+        <Link
+          to="/premium"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-bold hover:bg-amber-100 transition self-start sm:self-auto"
+        >
+          <i className="fa-solid fa-crown text-amber-500"></i>
+          <span>Premium kurslar &rarr;</span>
+        </Link>
       </div>
 
       <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-wrap gap-4 items-center justify-between">
@@ -74,8 +81,18 @@ const Database = () => {
           {filteredBlocks.map((block) => (
             <Link to={`/blocks/${block.id}`} key={block.id} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex flex-col justify-between transition hover:shadow-md group cursor-pointer">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 gap-2">
                   <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg uppercase ${block.badge_class}`}>{block.badge}</span>
+                  {block.access_mode === 'premium' && (
+                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
+                      <i className="fa-solid fa-crown text-[10px]"></i> Premium
+                    </span>
+                  )}
+                  {block.access_mode === 'free_all' && (
+                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                      Bepul
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2 group-hover:text-indigo-600 transition-colors">{block.title}</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2">{block.desc}</p>

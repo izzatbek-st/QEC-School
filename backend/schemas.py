@@ -7,6 +7,8 @@ class SettingsBase(BaseModel):
     avatar_url: str
     logo_url: str
     theme: str
+    default_card_number: Optional[str] = None
+    default_card_holder: Optional[str] = None
 
 class SettingsCreate(SettingsBase):
     pass
@@ -105,6 +107,11 @@ class BlockBase(BaseModel):
     topics: int = 0
     badge: str
     badge_class: str
+    access_mode: Optional[str] = Field(default="groups", pattern="^(groups|free_all|premium)$")
+    price_uzs: Optional[int] = Field(default=0, ge=0, le=100_000_000)
+    payment_card_number: Optional[str] = Field(default=None, max_length=60)
+    payment_card_holder: Optional[str] = Field(default=None, max_length=120)
+    auto_unlock: Optional[bool] = True
 
 class TopicBase(BaseModel):
     title: str
@@ -145,6 +152,11 @@ class BlockUpdate(BaseModel):
     badge: Optional[str] = None
     badge_class: Optional[str] = None
     group_ids: Optional[List[int]] = None
+    access_mode: Optional[str] = Field(default=None, pattern="^(groups|free_all|premium)$")
+    price_uzs: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    payment_card_number: Optional[str] = Field(default=None, max_length=60)
+    payment_card_holder: Optional[str] = Field(default=None, max_length=120)
+    auto_unlock: Optional[bool] = None
 
 class Block(BlockBase):
     id: int
@@ -152,6 +164,39 @@ class Block(BlockBase):
     topics_list: List[Topic] = []
     class Config:
         from_attributes = True
+
+
+# --- Premium Courses ---
+class PremiumCheckoutRequest(BaseModel):
+    payment_method: str = Field(default="card_form", pattern="^(card_transfer|card_form)$")
+    payer_card_last4: Optional[str] = Field(default=None, max_length=8)
+    payer_name: Optional[str] = Field(default=None, max_length=120)
+    receipt_url: Optional[str] = Field(default=None, max_length=500)
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class PremiumEnrollmentStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(active|rejected)$")
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class ManualEnrollmentCreate(BaseModel):
+    student_id: int
+    block_id: int
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class PremiumCardConfigUpdate(BaseModel):
+    default_card_number: Optional[str] = Field(default=None, max_length=60)
+    default_card_holder: Optional[str] = Field(default=None, max_length=120)
+
+
+class CourseCardUpdate(BaseModel):
+    access_mode: Optional[str] = Field(default=None, pattern="^(groups|free_all|premium)$")
+    price_uzs: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    payment_card_number: Optional[str] = Field(default=None, max_length=60)
+    payment_card_holder: Optional[str] = Field(default=None, max_length=120)
+    auto_unlock: Optional[bool] = None
 
 
 # --- Super Admin ---

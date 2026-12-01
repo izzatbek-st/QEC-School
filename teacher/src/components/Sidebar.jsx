@@ -7,6 +7,7 @@ import defaultLogo from '../assets/logo_qec_school.webp';
 const TEACHER_LINKS = [
   { to: '/', end: true, icon: 'fa-house', label: 'Bosh sahifa' },
   { to: '/database', icon: 'fa-database', label: 'Baza' },
+  { to: '/premium', icon: 'fa-crown', label: 'Premium kurslar' },
   { to: '/groups', icon: 'fa-user-group', label: 'Guruhlarim' },
   { to: '/students', icon: 'fa-graduation-cap', label: "O'quvchilarim" },
   { to: '/results', icon: 'fa-trophy', label: 'Natijalar' },
@@ -16,6 +17,7 @@ const TEACHER_LINKS = [
 const ADMIN_LINKS = [
   { to: '/', end: true, icon: 'fa-shield-halved', label: 'Boshqaruv' },
   { to: '/database', icon: 'fa-database', label: 'Mavzu bloklari' },
+  { to: '/premium', icon: 'fa-crown', label: 'Premium kurslar' },
   { to: '/groups', icon: 'fa-user-group', label: 'Guruhlar' },
   { to: '/students', icon: 'fa-graduation-cap', label: "O'quvchilar" },
   { to: '/results', icon: 'fa-trophy', label: 'Natijalar' },
@@ -88,9 +90,8 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
 
   return (
     <aside
-      className={`${asideTheme} text-white w-64 max-w-[82vw] md:max-w-[272px] fixed inset-y-0 left-0 transform ${
-        isOpen ? 'translate-x-0' : '-translate-x-full'
-      } md:relative md:translate-x-0 transition duration-200 ease-in-out z-30 flex flex-col justify-between border-r py-6 px-4 space-y-6 shadow-2xl md:shadow-none overflow-y-auto`}
+      className={`${asideTheme} text-white w-64 max-w-[82vw] md:max-w-[272px] fixed inset-y-0 left-0 transform ${isOpen ? 'translate-x-0' : '-translate-x-full'
+        } md:relative md:translate-x-0 transition duration-200 ease-in-out z-30 flex flex-col justify-between border-r py-6 px-4 space-y-6 shadow-2xl md:shadow-none overflow-y-auto`}
     >
       <div>
         <div className="flex items-center justify-between px-2 mb-6">
@@ -103,9 +104,8 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
             <div className="flex flex-col">
               <span className="text-xl font-bold tracking-wide">QEC-School</span>
               <span
-                className={`text-[10px] uppercase tracking-wider font-semibold ${
-                  IS_ADMIN_PANEL ? 'text-amber-400' : 'text-indigo-300'
-                }`}
+                className={`text-[10px] uppercase tracking-wider font-semibold ${IS_ADMIN_PANEL ? 'text-amber-400' : 'text-indigo-300'
+                  }`}
               >
                 {IS_ADMIN_PANEL ? 'Super Admin Paneli' : "O'qituvchi Paneli"}
               </span>
@@ -154,11 +154,10 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
             href="/student"
             target="_blank"
             rel="noopener noreferrer"
-            className={`w-full flex items-center space-x-3 py-2.5 px-4 rounded-xl font-medium transition duration-150 ${
-              IS_ADMIN_PANEL
+            className={`w-full flex items-center space-x-3 py-2.5 px-4 rounded-xl font-medium transition duration-150 ${IS_ADMIN_PANEL
                 ? 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                 : 'text-indigo-200 hover:bg-indigo-800/50 hover:text-white border-t border-indigo-800/50 mt-2 py-3'
-            }`}
+              }`}
             title="O'quvchi panelini yangi oynada ochish"
           >
             <i className="fa-solid fa-graduation-cap w-5 text-indigo-300"></i>
@@ -169,9 +168,8 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
       </div>
 
       <div
-        className={`pt-4 border-t flex items-center justify-between px-2 ${
-          IS_ADMIN_PANEL ? 'border-slate-800 dark:border-gray-800' : 'border-indigo-800 dark:border-gray-800'
-        }`}
+        className={`pt-4 border-t flex items-center justify-between px-2 ${IS_ADMIN_PANEL ? 'border-slate-800 dark:border-gray-800' : 'border-indigo-800 dark:border-gray-800'
+          }`}
       >
         <div className="flex items-center space-x-3 min-w-0">
           {IS_ADMIN_PANEL ? (

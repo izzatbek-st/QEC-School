@@ -56,6 +56,15 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
           </NavLink>
 
           <NavLink 
+            to="/premium" 
+            onClick={closeSidebar}
+            className={({ isActive }) => isActive ? "w-full flex items-center space-x-3 py-3 px-4 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold transition duration-150" : "w-full flex items-center space-x-3 py-3 px-4 rounded-xl text-amber-200/90 hover:bg-indigo-800/50 hover:text-amber-200 font-medium transition duration-150"}
+          >
+            <i className="fa-solid fa-crown w-5 text-center text-amber-400"></i>
+            <span>Premium Kurslar</span>
+          </NavLink>
+
+          <NavLink 
             to="/results" 
             onClick={closeSidebar}
             className={({ isActive }) => isActive ? "w-full flex items-center space-x-3 py-3 px-4 rounded-xl bg-indigo-800 dark:bg-gray-800 text-white font-medium transition duration-150" : "w-full flex items-center space-x-3 py-3 px-4 rounded-xl text-indigo-200 hover:bg-indigo-800/50 hover:text-white font-medium transition duration-150"}

@@ -69,14 +69,14 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
     setAnswers(prev => {
       const currentQSelections = prev[qId] || {};
       if (isMulti) {
-        return { 
-          ...prev, 
-          [qId]: { ...currentQSelections, [optId]: !currentQSelections[optId] } 
+        return {
+          ...prev,
+          [qId]: { ...currentQSelections, [optId]: !currentQSelections[optId] }
         };
       } else {
-        return { 
-          ...prev, 
-          [qId]: { [optId]: true } 
+        return {
+          ...prev,
+          [qId]: { [optId]: true }
         };
       }
     });
@@ -85,7 +85,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
   const handleSequenceMove = (qId, currentIndex, direction) => {
     if (showResult) return;
     setAnswers(prev => {
-      const currentOrder = prev[qId] ? [...prev[qId]] : qDataList.find(q=>q.id===qId).items.map(i=>i.id);
+      const currentOrder = prev[qId] ? [...prev[qId]] : qDataList.find(q => q.id === qId).items.map(i => i.id);
       const newIndex = currentIndex + direction;
       if (newIndex < 0 || newIndex >= currentOrder.length) return prev;
       const temp = currentOrder[currentIndex];
@@ -94,13 +94,13 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
       return { ...prev, [qId]: currentOrder };
     });
   };
-  
+
   const handleHotspotClick = (e, qId) => {
     if (showResult) return;
     const rect = e.target.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    handleAnswerChange(qId, {x, y});
+    handleAnswerChange(qId, { x, y });
   };
 
   const handleSubmit = async () => {
@@ -115,7 +115,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Test natijasini saqlashda xatolik');
-      
+
       setQuizScore(data);
       setResultQuestions(data.questions);
       setShowResult(true);
@@ -167,11 +167,10 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
 
       {/* RESULT OVERVIEW BANNER */}
       {showResult && (
-        <div className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl text-white shadow-xl space-y-4 sm:space-y-5 ${
-          isPassed 
-            ? 'bg-gradient-to-br from-emerald-950 via-teal-900 to-indigo-950 shadow-emerald-950/20' 
+        <div className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl text-white shadow-xl space-y-4 sm:space-y-5 ${isPassed
+            ? 'bg-gradient-to-br from-emerald-950 via-teal-900 to-indigo-950 shadow-emerald-950/20'
             : 'bg-gradient-to-br from-rose-950 via-red-900 to-slate-900 shadow-rose-950/20'
-        }`}>
+          }`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-4 sm:pb-5">
             <div>
               {isPassed ? (
@@ -187,8 +186,8 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 {isPassed ? "Tabriklaymiz! Testdan muvaffaqiyatli o'tdingiz" : "Test natijasi: Yetarli emas"}
               </h3>
               <p className="text-xs sm:text-sm text-white/80 mt-1 max-w-xl">
-                {isPassed 
-                  ? `Siz ${percentage}% to'pladingiz (o'tish bali: ${reqPassingScore}%). Keyingi mavzular muvaffaqiyatli ochildi!` 
+                {isPassed
+                  ? `Siz ${percentage}% to'pladingiz (o'tish bali: ${reqPassingScore}%). Keyingi mavzular muvaffaqiyatli ochildi!`
                   : `Keyingi yangi mavzularga o'tish uchun kamida ${reqPassingScore}% to'plash talab etiladi. Siz ${percentage}% to'pladingiz, shu sababli keyingi mavzular qulflangan.`}
               </p>
             </div>
@@ -268,32 +267,29 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
               <span className="text-xs text-white/80 font-semibold mr-1">Ko'rish:</span>
               <button
                 onClick={() => setFilter('all')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
-                  filter === 'all'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${filter === 'all'
                     ? 'bg-white text-indigo-900 shadow-md font-bold'
                     : 'bg-white/10 hover:bg-white/20 text-white'
-                }`}
+                  }`}
               >
                 Barcha savollar ({total})
               </button>
               <button
                 onClick={() => setFilter('wrong')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
-                  filter === 'wrong'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${filter === 'wrong'
                     ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30 font-bold'
                     : 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-200'
-                }`}
+                  }`}
               >
                 <i className="fa-solid fa-circle-xmark text-xs"></i>
                 Faqat xatolar ({incorrect})
               </button>
               <button
                 onClick={() => setFilter('correct')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
-                  filter === 'correct'
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${filter === 'correct'
                     ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30 font-bold'
                     : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200'
-                }`}
+                  }`}
               >
                 <i className="fa-solid fa-circle-check text-xs"></i>
                 To'g'ri javoblar ({correct})
@@ -330,15 +326,14 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
             const isCorrect = !!q.is_correct;
 
             return (
-              <div 
-                key={q.id || qIndex} 
-                className={`p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border transition-all ${
-                  showResult
+              <div
+                key={q.id || qIndex}
+                className={`p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border transition-all ${showResult
                     ? isCorrect
                       ? 'border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-gray-800/80 shadow-sm'
                       : 'border-rose-200 dark:border-rose-900/50 bg-white dark:bg-gray-800/80 shadow-sm'
                     : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
-                }`}
+                  }`}
               >
                 {/* QUESTION HEADER WITH STATUS */}
                 <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
@@ -401,24 +396,21 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                       }
 
                       return (
-                        <label 
-                          key={opt.id} 
-                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl border transition-all text-xs sm:text-sm ${
-                            showResult ? 'cursor-default' : 'cursor-pointer'
-                          } ${borderClass}`}
+                        <label
+                          key={opt.id}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl border transition-all text-xs sm:text-sm ${showResult ? 'cursor-default' : 'cursor-pointer'
+                            } ${borderClass}`}
                         >
                           <div className="flex items-start sm:items-center gap-2.5 sm:gap-3.5 flex-1 min-w-0">
                             <div className="shrink-0 flex items-center justify-center mt-0.5 sm:mt-0">
                               {type === 'multiple_choice' || q.isMultiSelect ? (
-                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded border flex items-center justify-center ${
-                                  isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600'
-                                }`}>
+                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded border flex items-center justify-center ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600'
+                                  }`}>
                                   {isSelected && <i className="fa-solid fa-check text-[10px] sm:text-xs"></i>}
                                 </div>
                               ) : (
-                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center ${
-                                  isSelected ? 'border-indigo-600' : 'border-gray-300 dark:border-gray-600'
-                                }`}>
+                                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-indigo-600' : 'border-gray-300 dark:border-gray-600'
+                                  }`}>
                                   {isSelected && <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-indigo-600"></div>}
                                 </div>
                               )}
@@ -435,9 +427,9 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
 
                           {badge && <div className="self-start sm:self-center pl-6 sm:pl-0">{badge}</div>}
 
-                          <input 
-                            type="checkbox" 
-                            className="hidden" 
+                          <input
+                            type="checkbox"
+                            className="hidden"
                             checked={isSelected}
                             onChange={() => toggleOption(q.id, opt.id, type === 'multiple_choice' || q.isMultiSelect)}
                             disabled={showResult}
@@ -472,11 +464,11 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                       }
 
                       return (
-                        <button 
+                        <button
                           key={val}
                           type="button"
-                          onClick={() => handleAnswerChange(q.id, val)} 
-                          disabled={showResult} 
+                          onClick={() => handleAnswerChange(q.id, val)}
+                          disabled={showResult}
                           className={`px-3 py-2.5 sm:px-5 sm:py-3 rounded-xl border font-bold transition flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-0.5 sm:gap-2 text-xs sm:text-sm text-center min-w-0 ${btnClass}`}
                         >
                           <span>{label}</span>
@@ -497,19 +489,18 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 {/* 3. SHORT ANSWER & NUMERIC */}
                 {(type === 'short_answer' || type === 'numeric') && (
                   <div className="space-y-3">
-                    <input 
-                      type={type === 'numeric' ? 'number' : 'text'} 
-                      disabled={showResult} 
-                      placeholder="Javobingizni yozing..." 
-                      value={ans || ''} 
-                      onChange={e => handleAnswerChange(q.id, e.target.value)} 
-                      className={`w-full max-w-md px-4 py-3 rounded-xl border ${
-                        showResult 
-                          ? isCorrect 
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold' 
-                            : 'border-rose-500 bg-rose-50 text-rose-900 font-semibold' 
+                    <input
+                      type={type === 'numeric' ? 'number' : 'text'}
+                      disabled={showResult}
+                      placeholder="Javobingizni yozing..."
+                      value={ans || ''}
+                      onChange={e => handleAnswerChange(q.id, e.target.value)}
+                      className={`w-full max-w-md px-4 py-3 rounded-xl border ${showResult
+                          ? isCorrect
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold'
+                            : 'border-rose-500 bg-rose-50 text-rose-900 font-semibold'
                           : 'border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600'
-                      }`} 
+                        }`}
                     />
                     {showResult && !isCorrect && (
                       <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200 text-sm max-w-md">
@@ -525,11 +516,11 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 {/* 4. ESSAY */}
                 {type === 'essay' && (
                   <div>
-                    <textarea 
-                      disabled={showResult} 
-                      placeholder="Fikringizni yozing..." 
-                      value={ans || ''} 
-                      onChange={e => handleAnswerChange(q.id, e.target.value)} 
+                    <textarea
+                      disabled={showResult}
+                      placeholder="Fikringizni yozing..."
+                      value={ans || ''}
+                      onChange={e => handleAnswerChange(q.id, e.target.value)}
                       className="w-full h-32 px-4 py-3 rounded-xl border border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600"
                     ></textarea>
                     <p className="text-xs text-gray-500 mt-1">Ushbu savol javobi o'qituvchi tomonidan tekshiriladi.</p>
@@ -540,31 +531,30 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 {type === 'sequence' && (
                   <div className="space-y-3">
                     <div className="space-y-2">
-                      {(ans || q.items.map(i=>i.id)).map((itemId, idx, arr) => {
+                      {(ans || q.items.map(i => i.id)).map((itemId, idx, arr) => {
                         const item = (q.items || []).find(i => i.id === itemId) || { id: itemId, text: itemId };
                         let isItemCorrect = false;
                         if (showResult) isItemCorrect = isCorrect && (q.items[idx]?.id === itemId);
 
                         return (
-                          <div 
-                            key={itemId} 
-                            className={`flex items-center gap-3 p-3 border rounded-xl bg-white dark:bg-gray-800 ${
-                              showResult 
-                                ? (isItemCorrect ? 'border-emerald-500' : 'border-rose-500') 
+                          <div
+                            key={itemId}
+                            className={`flex items-center gap-3 p-3 border rounded-xl bg-white dark:bg-gray-800 ${showResult
+                                ? (isItemCorrect ? 'border-emerald-500' : 'border-rose-500')
                                 : 'border-gray-200 dark:border-gray-700'
-                            }`}
+                              }`}
                           >
                             <div className="flex flex-col gap-1">
-                              <button 
-                                disabled={showResult || idx === 0} 
-                                onClick={() => handleSequenceMove(q.id, idx, -1)} 
+                              <button
+                                disabled={showResult || idx === 0}
+                                onClick={() => handleSequenceMove(q.id, idx, -1)}
                                 className="text-gray-400 hover:text-indigo-500 disabled:opacity-30"
                               >
                                 <i className="fa-solid fa-chevron-up"></i>
                               </button>
-                              <button 
-                                disabled={showResult || idx === arr.length - 1} 
-                                onClick={() => handleSequenceMove(q.id, idx, 1)} 
+                              <button
+                                disabled={showResult || idx === arr.length - 1}
+                                onClick={() => handleSequenceMove(q.id, idx, 1)}
                                 className="text-gray-400 hover:text-indigo-500 disabled:opacity-30"
                               >
                                 <i className="fa-solid fa-chevron-down"></i>
@@ -596,9 +586,9 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                       const matches = ans || {};
                       const selectedRight = matches[pair.id] || '';
                       const pairCorrect = pair.isCorrect ?? (selectedRight === String(pair.correctRightId ?? pair.right_id ?? pair.id));
-                      
+
                       const rightOptions = q.rightOptions || [...(q.pairs || [])]
-                        .sort((a,b) => String(a.id).localeCompare(String(b.id)))
+                        .sort((a, b) => String(a.id).localeCompare(String(b.id)))
                         .map(option => ({ id: option.id, text: option.right }));
 
                       return (
@@ -610,18 +600,17 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                             <i className="fa-solid fa-arrow-right text-gray-400 hidden sm:inline-block"></i>
                             <div className="flex-1">
                               {showResult ? (
-                                <div className={`p-2.5 sm:p-3 rounded-xl border font-semibold flex items-center justify-between text-xs sm:text-sm ${
-                                  pairCorrect 
-                                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800' 
+                                <div className={`p-2.5 sm:p-3 rounded-xl border font-semibold flex items-center justify-between text-xs sm:text-sm ${pairCorrect
+                                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                                     : 'border-rose-500 bg-rose-50 text-rose-800'
-                                }`}>
+                                  }`}>
                                   <span>{pair.studentSelectedText || selectedRight || '(Tanlanmagan)'}</span>
                                   <i className={`fa-solid ${pairCorrect ? 'fa-check text-emerald-600' : 'fa-xmark text-rose-600'}`}></i>
                                 </div>
                               ) : (
-                                <select 
-                                  value={selectedRight} 
-                                  onChange={(e) => handleNestedAnswerChange(q.id, pair.id, e.target.value)} 
+                                <select
+                                  value={selectedRight}
+                                  onChange={(e) => handleNestedAnswerChange(q.id, pair.id, e.target.value)}
                                   className="w-full p-3 border rounded-xl bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-indigo-500 outline-none"
                                 >
                                   <option value="" disabled>Tanlang...</option>
@@ -683,9 +672,9 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                               )}
                             </div>
                           ) : (
-                            <select 
-                              value={selectedVal} 
-                              onChange={e => handleNestedAnswerChange(q.id, f.id, e.target.value)} 
+                            <select
+                              value={selectedVal}
+                              onChange={e => handleNestedAnswerChange(q.id, f.id, e.target.value)}
                               className="w-full sm:w-auto sm:min-w-[180px] px-3 py-2 border rounded-xl bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-xs sm:text-sm text-gray-800 dark:text-gray-100 font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                             >
                               <option value="">— Variantni tanlang —</option>
@@ -730,7 +719,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
               )}
             </div>
 
-            <button 
+            <button
               type="button"
               onClick={() => setShowConfirmModal(true)}
               disabled={answeredCount === 0 || isSubmitting}
@@ -766,7 +755,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
             <div className="w-14 h-14 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl mx-auto shadow-inner">
               <i className="fa-solid fa-flag-checkered"></i>
             </div>
-            
+
             <div className="text-center space-y-2">
               <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                 Testni tugatishni tasdiqlaysizmi?

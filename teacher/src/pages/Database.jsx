@@ -22,7 +22,17 @@ const Database = () => {
   const [availableGroups, setAvailableGroups] = useState([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState([]);
   const [selectedBadgeClass, setSelectedBadgeClass] = useState(BADGE_THEMES[0].class);
-  const [formData, setFormData] = useState({ title: '', category: '', desc: '', badge: '' });
+  const [formData, setFormData] = useState({
+    title: '',
+    category: '',
+    desc: '',
+    badge: '',
+    access_mode: 'groups',
+    price_uzs: '',
+    payment_card_number: '',
+    payment_card_holder: '',
+    auto_unlock: true,
+  });
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchBlocks = () => {
@@ -45,7 +55,9 @@ const Database = () => {
   }, []);
 
   const filteredBlocks = blocks.filter(block => {
-    const matchesFilter = filter === 'all' || block.category === filter;
+    const matchesFilter =
+      filter === 'all' ||
+      (filter === 'premium' ? block.access_mode === 'premium' : block.category === filter);
     const matchesSearch = (block.title || '').toLowerCase().includes(search.toLowerCase()) ||
                           (block.desc || '').toLowerCase().includes(search.toLowerCase());
     return matchesFilter && matchesSearch;
@@ -71,7 +83,17 @@ const Database = () => {
 
   const openCreateModal = () => {
     setEditingBlock(null);
-    setFormData({ title: '', category: '', desc: '', badge: '' });
+    setFormData({
+      title: '',
+      category: '',
+      desc: '',
+      badge: '',
+      access_mode: 'groups',
+      price_uzs: '',
+      payment_card_number: '',
+      payment_card_holder: '',
+      auto_unlock: true,
+    });
     setSelectedBadgeClass(BADGE_THEMES[0].class);
     setSelectedGroupIds([]);
     setIsModalOpen(true);
@@ -84,7 +106,12 @@ const Database = () => {
       title: block.title || '',
       category: block.category || '',
       desc: block.desc || '',
-      badge: block.badge || block.category || ''
+      badge: block.badge || block.category || '',
+      access_mode: block.access_mode || 'groups',
+      price_uzs: block.price_uzs ? String(block.price_uzs) : '',
+      payment_card_number: block.payment_card_number || '',
+      payment_card_holder: block.payment_card_holder || '',
+      auto_unlock: block.auto_unlock !== false,
     });
     setSelectedBadgeClass(block.badge_class || BADGE_THEMES[0].class);
     setSelectedGroupIds((block.groups || []).map(g => g.id));
@@ -113,6 +140,12 @@ const Database = () => {
       return;
     }
 
+    const parsedPrice = formData.access_mode === 'premium' ? parseInt(formData.price_uzs, 10) || 0 : 0;
+    if (formData.access_mode === 'premium' && parsedPrice <= 0) {
+      alert("Premium kurs uchun 0 dan katta narx (so'mda) kiriting!");
+      return;
+    }
+
     setIsSaving(true);
     const category = formData.category.trim() || 'Umumiy';
     const badge = formData.badge.trim() || category;
@@ -123,8 +156,13 @@ const Database = () => {
       desc: formData.desc.trim(),
       badge: badge,
       badge_class: selectedBadgeClass,
-      group_ids: selectedGroupIds,
-      topics: editingBlock ? editingBlock.topics : 0
+      group_ids: formData.access_mode === 'free_all' ? [] : selectedGroupIds,
+      topics: editingBlock ? editingBlock.topics : 0,
+      access_mode: formData.access_mode,
+      price_uzs: parsedPrice,
+      payment_card_number: formData.access_mode === 'premium' ? (formData.payment_card_number.trim() || null) : null,
+      payment_card_holder: formData.access_mode === 'premium' ? (formData.payment_card_holder.trim() || null) : null,
+      auto_unlock: Boolean(formData.auto_unlock),
     };
 
     try {
@@ -197,6 +235,13 @@ const Database = () => {
           >
             Barchasi ({blocks.length})
           </button>
+          <button 
+            onClick={() => setFilter('premium')} 
+            className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition ${filter === 'premium' ? 'bg-amber-500 text-white' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100'}`}
+          >
+            <i className="fa-solid fa-crown mr-1"></i>
+            Premium ({blocks.filter(b => b.access_mode === 'premium').length})
+          </button>
           {uniqueCategories.map(cat => (
             <button 
               key={cat} 
@@ -213,11 +258,24 @@ const Database = () => {
         {filteredBlocks.map((block) => (
           <div key={block.id} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex flex-col justify-between transition hover:shadow-md relative group">
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg uppercase ${block.badge_class || 'bg-indigo-100 text-indigo-700'}`}>
-                  {block.badge || block.category}
-                </span>
-                <div className="flex items-center space-x-1.5 opacity-90 sm:opacity-0 group-hover:opacity-100 transition">
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg uppercase ${block.badge_class || 'bg-indigo-100 text-indigo-700'}`}>
+                    {block.badge || block.category}
+                  </span>
+                  {block.access_mode === 'premium' && (
+                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
+                      <i className="fa-solid fa-crown text-[10px]"></i>
+                      {Number(block.price_uzs || 0).toLocaleString('ru-RU')} so&apos;m
+                    </span>
+                  )}
+                  {block.access_mode === 'free_all' && (
+                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                      Barchaga bepul
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center space-x-1.5 opacity-90 sm:opacity-0 group-hover:opacity-100 transition shrink-0">
                   <button 
                     onClick={() => openEditModal(block)} 
                     className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 flex items-center justify-center transition" 
@@ -244,7 +302,13 @@ const Database = () => {
                   </span>
                 ))}
                 {(!block.groups || block.groups.length === 0) && (
-                  <span className="text-[10px] text-gray-400 italic">Hech qaysi guruhga biriktirilmagan</span>
+                  <span className="text-[10px] text-gray-400 italic">
+                    {block.access_mode === 'premium'
+                      ? 'Sotib olish orqali ochiladi'
+                      : block.access_mode === 'free_all'
+                      ? "Barcha o'quvchilar uchun ochiq"
+                      : 'Hech qaysi guruhga biriktirilmagan'}
+                  </span>
                 )}
               </div>
             </div>
@@ -398,9 +462,111 @@ const Database = () => {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  Kirish turi va narxi
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, access_mode: 'groups' })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
+                      formData.access_mode === 'groups'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'
+                    }`}
+                  >
+                    <i className="fa-solid fa-user-group block mb-1"></i>
+                    Guruhlarga
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, access_mode: 'free_all' })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
+                      formData.access_mode === 'free_all'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'
+                    }`}
+                  >
+                    <i className="fa-solid fa-unlock block mb-1"></i>
+                    Barchaga bepul
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, access_mode: 'premium' })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
+                      formData.access_mode === 'premium'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'
+                    }`}
+                  >
+                    <i className="fa-solid fa-crown block mb-1"></i>
+                    Premium (Pulli)
+                  </button>
+                </div>
+              </div>
+
+              {formData.access_mode === 'premium' && (
+                <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-amber-900 dark:text-amber-300 mb-1">
+                      Kurs narxi (so&apos;mda) *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100000000}
+                      value={formData.price_uzs}
+                      onChange={(e) => setFormData({ ...formData, price_uzs: e.target.value })}
+                      placeholder="Masalan: 150000"
+                      className="w-full px-3.5 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-amber-200 dark:border-amber-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                        Karta raqami (ixtiyoriy)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.payment_card_number}
+                        onChange={(e) => setFormData({ ...formData, payment_card_number: e.target.value })}
+                        placeholder="8600 ... (yoki asosiy karta)"
+                        className="w-full px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                        Karta egasi (ixtiyoriy)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.payment_card_holder}
+                        onChange={(e) => setFormData({ ...formData, payment_card_holder: e.target.value })}
+                        placeholder="F.I.SH"
+                        className="w-full px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(formData.auto_unlock)}
+                      onChange={(e) => setFormData({ ...formData, auto_unlock: e.target.checked })}
+                      className="rounded text-amber-500 focus:ring-amber-500 w-4 h-4"
+                    />
+                    <span>Sotib olganda darhol o&apos;quvchining Mavzular bazasiga avtomatik qo&apos;shilsin</span>
+                  </label>
+                </div>
+              )}
+
+              {formData.access_mode !== 'free_all' && (
+              <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Qaysi guruhlarga ruxsat etiladi?
+                    {formData.access_mode === 'premium'
+                      ? "Qo'shimcha: bepul kiradigan guruhlar (ixtiyoriy)"
+                      : 'Qaysi guruhlarga ruxsat etiladi?'}
                   </label>
                   {availableGroups.length > 0 && (
                     <button 
@@ -431,6 +597,7 @@ const Database = () => {
                   )}
                 </div>
               </div>
+              )}
 
               <div className="pt-2 flex justify-end space-x-3 border-t border-gray-100 dark:border-gray-700">
                 <button 

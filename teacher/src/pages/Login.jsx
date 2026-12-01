@@ -18,9 +18,9 @@ const Login = ({ onLogin }) => {
     fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ username, password }),
     })
-      .then(async res => {
+      .then(async (res) => {
         const text = await res.text();
         let data = null;
         try {
@@ -47,7 +47,7 @@ const Login = ({ onLogin }) => {
         }
         return data;
       })
-      .then(data => {
+      .then((data) => {
         if (data.role === EXPECTED_ROLE) {
           onLogin(data);
           navigate('/');
@@ -61,9 +61,9 @@ const Login = ({ onLogin }) => {
           }
         }
       })
-    .catch(err => {
-      setError(err.message || 'Xatolik yuz berdi');
-    });
+      .catch((err) => {
+        setError(err.message || 'Xatolik yuz berdi');
+      });
   };
 
   return (
@@ -156,8 +156,8 @@ const Login = ({ onLogin }) => {
             <>
               <div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Siz o&apos;quvchimisiz?</p>
-                <a 
-                  href="/student" 
+                <a
+                  href="/student"
                   className="inline-flex items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors"
                 >
                   <i className="fa-solid fa-graduation-cap mr-2"></i>

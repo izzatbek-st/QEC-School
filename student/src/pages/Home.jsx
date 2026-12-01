@@ -148,6 +148,13 @@ const Home = () => {
               <span>Darslarni boshlash</span>
             </Link>
             <Link
+              to="/premium"
+              className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-sm shadow-lg shadow-black/15 transition flex items-center gap-2"
+            >
+              <i className="fa-solid fa-crown text-xs"></i>
+              <span>Premium kurslar</span>
+            </Link>
+            <Link
               to="/results"
               className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 backdrop-blur-md transition flex items-center gap-2"
             >
@@ -307,7 +314,7 @@ const Home = () => {
       </div>
 
       {/* QUICK NAVIGATION TILES */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <Link
           to="/database"
           className="group bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-md transition duration-200 flex items-center justify-between"
@@ -326,6 +333,26 @@ const Home = () => {
             </div>
           </div>
           <i className="fa-solid fa-arrow-right text-gray-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition duration-200"></i>
+        </Link>
+
+        <Link
+          to="/premium"
+          className="group bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-700/80 hover:border-amber-300 dark:hover:border-amber-600 hover:shadow-md transition duration-200 flex items-center justify-between"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl group-hover:scale-110 transition duration-200">
+              <i className="fa-solid fa-crown"></i>
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition">
+                Premium kurslar
+              </h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Pulli kurslarni sotib olib mavzular bazangizni kengaytirish
+              </p>
+            </div>
+          </div>
+          <i className="fa-solid fa-arrow-right text-gray-400 group-hover:text-amber-600 group-hover:translate-x-1 transition duration-200"></i>
         </Link>
 
         <Link
