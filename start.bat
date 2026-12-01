@@ -34,9 +34,9 @@ start "Admin Panel" cmd /k "cd /d ""%ROOT%teacher"" && npm run dev:admin"
 start "Student Panel" cmd /k "cd /d ""%ROOT%student"" && npm run dev"
 
 echo.
-echo O'qituvchi:  http://localhost:5174/teacher/
-echo Super Admin: http://localhost:5175/admin/
-echo O'quvchi:    http://localhost:5173/student/
+echo O'qituvchi:  http://localhost:5174/teacher
+echo Super Admin: http://localhost:5175/admin
+echo O'quvchi:    http://localhost:5173/student
 echo Server oynalarini yopmang.
 exit /b 0
 

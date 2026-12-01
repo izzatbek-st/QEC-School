@@ -2,16 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { ADMIN_API_URL, apiFetch } from '../api';
 import { AUTH_STORAGE_KEY } from '../config/panelMode';
 
-const SOURCE_LABELS = {
-  all: 'Barchasi',
-  lesson: 'Dars',
-  quiz: 'Test',
-  purchase: 'Xarid',
-  refund: 'Qaytarish',
-  bonus: 'Bonus / Admin',
-  migration: 'Sinxron',
-};
-
 const AdminSystem = () => {
   const [teacherForm, setTeacherForm] = useState({
     name: '',
@@ -28,9 +18,6 @@ const AdminSystem = () => {
     new_password: '',
     confirm_password: '',
   });
-  const [transactions, setTransactions] = useState([]);
-  const [txFilter, setTxFilter] = useState('all');
-  const [txSearch, setTxSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingTeacher, setSavingTeacher] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
@@ -43,9 +30,8 @@ const AdminSystem = () => {
     Promise.all([
       apiFetch(`${ADMIN_API_URL}/teacher-account`).then(async (r) => ({ ok: r.ok, data: await r.json() })),
       apiFetch(`${ADMIN_API_URL}/overview`).then(async (r) => ({ ok: r.ok, data: await r.json() })),
-      apiFetch(`${ADMIN_API_URL}/coin-transactions?limit=150`).then(async (r) => ({ ok: r.ok, data: await r.json() })),
     ])
-      .then(([teacherRes, overviewRes, txRes]) => {
+      .then(([teacherRes, overviewRes]) => {
         if (cancelled) return;
         if (teacherRes.ok && teacherRes.data) {
           setTeacherForm({
@@ -63,9 +49,6 @@ const AdminSystem = () => {
             username: overviewRes.data.admin.username || 'izzatbek',
             name: overviewRes.data.admin.name || 'Izzatbek (Super Admin)',
           }));
-        }
-        if (txRes.ok && Array.isArray(txRes.data)) {
-          setTransactions(txRes.data);
         }
       })
       .catch((err) => {
@@ -177,29 +160,12 @@ const AdminSystem = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Sinxronlashda xatolik');
       setStatusMessage(`${data.message} (${data.blocks_updated} blok, ${data.students_updated} o'quvchi)`);
-
-      const txRes = await apiFetch(`${ADMIN_API_URL}/coin-transactions?limit=150`);
-      if (txRes.ok) {
-        const txData = await txRes.json();
-        if (Array.isArray(txData)) setTransactions(txData);
-      }
     } catch (err) {
       setErrorMessage(err.message || 'Xatolik yuz berdi');
     } finally {
       setIsRecalculating(false);
     }
   };
-
-  const filteredTx = transactions.filter((tx) => {
-    const matchesType = txFilter === 'all' || tx.source_type === txFilter;
-    const q = txSearch.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      (tx.student_name || '').toLowerCase().includes(q) ||
-      (tx.student_username || '').toLowerCase().includes(q) ||
-      (tx.reason || '').toLowerCase().includes(q);
-    return matchesType && matchesQuery;
-  });
 
   if (loading) {
     return (
@@ -214,10 +180,10 @@ const AdminSystem = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            O&apos;qituvchi, Xavfsizlik va Tizim Jurnali
+            O&apos;qituvchi hisobi va Xavfsizlik
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            O&apos;qituvchi hisobini tahrirlash, parollarni tiklash, tizimni sinxronlash va barcha coin harakatlarini kuzatish.
+            O&apos;qituvchi hisobini tahrirlash, parollarni tiklash va tizim ballarini sinxronlash.
           </p>
         </div>
         <button
@@ -227,7 +193,7 @@ const AdminSystem = () => {
           className="bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition flex items-center space-x-2 shrink-0"
         >
           <i className={`fa-solid ${isRecalculating ? 'fa-spinner fa-spin' : 'fa-rotate'}`}></i>
-          <span>{isRecalculating ? 'Sinxronlanmoqda...' : 'Ball & Coin sinxronlash'}</span>
+          <span>{isRecalculating ? 'Sinxronlanmoqda...' : 'Blok va ballarni sinxronlash'}</span>
         </button>
       </div>
 
@@ -391,85 +357,6 @@ const AdminSystem = () => {
             </button>
           </div>
         </form>
-      </div>
-
-      {/* Coin Transactions Ledger */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <i className="fa-solid fa-coins text-amber-500"></i>
-              <span>Barcha Coin tranzaksiyalari ({filteredTx.length})</span>
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Platformadagi oxirgi 150 ta coin kirim-chiqim harakati
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <input
-              type="text"
-              value={txSearch}
-              onChange={(e) => setTxSearch(e.target.value)}
-              placeholder="O'quvchi yoki sabab bo'yicha qidirish..."
-              className="px-3.5 py-2 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <select
-              value={txFilter}
-              onChange={(e) => setTxFilter(e.target.value)}
-              className="px-3.5 py-2 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              {Object.entries(SOURCE_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {filteredTx.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
-            Tanlangan filtr bo&apos;yicha coin tranzaksiyalari topilmadi.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
-                  <th className="py-2.5 px-3">O&apos;quvchi</th>
-                  <th className="py-2.5 px-3">Guruh</th>
-                  <th className="py-2.5 px-3">Sabab</th>
-                  <th className="py-2.5 px-3">Tur</th>
-                  <th className="py-2.5 px-3 text-right">Miqdor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/70">
-                {filteredTx.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-900/40">
-                    <td className="py-2.5 px-3 font-medium text-gray-900 dark:text-white">
-                      {tx.student_name}
-                    </td>
-                    <td className="py-2.5 px-3 text-gray-500 dark:text-gray-400">{tx.group_name}</td>
-                    <td className="py-2.5 px-3 text-gray-700 dark:text-gray-300">{tx.reason}</td>
-                    <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-                        {SOURCE_LABELS[tx.source_type] || tx.source_type}
-                      </span>
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 text-right font-bold ${
-                        tx.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                      }`}
-                    >
-                      {tx.amount >= 0 ? `+${tx.amount}` : tx.amount} Coin
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );

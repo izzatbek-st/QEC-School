@@ -2,30 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ADMIN_API_URL, apiFetch } from '../api';
 
-const ORDER_STATUS_BADGES = {
-  pending: {
-    label: 'Kutilmoqda',
-    cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  },
-  delivered: {
-    label: 'Topshirildi',
-    cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  },
-  cancelled: {
-    label: 'Bekor qilindi',
-    cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
-  },
-};
-
-const SOURCE_LABELS = {
-  lesson: 'Dars',
-  quiz: 'Test',
-  purchase: 'Xarid',
-  refund: 'Qaytarish',
-  bonus: 'Bonus',
-  migration: 'Sinxron',
-};
-
 const AdminOverview = () => {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -131,18 +107,18 @@ const AdminOverview = () => {
       to: '/students',
     },
     {
-      label: 'Jami Coinlar',
-      value: (counts.total_coins ?? 0).toLocaleString(),
-      icon: 'fa-coins',
-      color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
-      to: '/system',
+      label: "O'qilgan darslar",
+      value: counts.completions ?? 0,
+      icon: 'fa-circle-check',
+      color: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
+      to: '/results',
     },
     {
-      label: 'Kutilayotgan xarid',
-      value: counts.pending_orders ?? 0,
-      icon: 'fa-store',
-      color: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
-      to: '/market',
+      label: 'Jami XP ballar',
+      value: (counts.total_score ?? 0).toLocaleString(),
+      icon: 'fa-star',
+      color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+      to: '/results',
     },
   ];
 
@@ -173,7 +149,7 @@ const AdminOverview = () => {
               Xush kelibsiz, {adminInfo.name}!
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Bu yerdan o&apos;quvchilar, guruhlar, mavzu bloklari, test natijalari, QEC Market, coin balansi va o&apos;qituvchi hisobini to&apos;liq boshqarasiz.
+              Bu yerdan o&apos;quvchilar, guruhlar, mavzu bloklari, test natijalari va o&apos;qituvchi hisobini to&apos;liq boshqarasiz.
             </p>
           </div>
 
@@ -205,10 +181,7 @@ const AdminOverview = () => {
             <i className="fa-solid fa-user-group mr-1.5 text-purple-300"></i>Guruhlar boshqaruvi
           </Link>
           <Link to="/students" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-coins mr-1.5 text-amber-300"></i>O&apos;quvchilar va Coin +/-
-          </Link>
-          <Link to="/market" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-store mr-1.5 text-emerald-300"></i>QEC Market ({counts.active_market_items ?? 0} ta faol)
+            <i className="fa-solid fa-graduation-cap mr-1.5 text-emerald-300"></i>O&apos;quvchilar boshqaruvi
           </Link>
           <Link to="/results" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
             <i className="fa-solid fa-trophy mr-1.5 text-sky-300"></i>Natijalar ({counts.attempts ?? 0} ta urinish)
@@ -252,9 +225,8 @@ const AdminOverview = () => {
         ))}
       </div>
 
-      {/* Teacher Account + Market Orders */}
+      {/* Teacher Account + Recent Quiz Attempts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Teacher Account Summary */}
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -307,98 +279,6 @@ const AdminOverview = () => {
               <p className="text-[11px] text-gray-500 dark:text-gray-400">Jami XP ball</p>
             </div>
           </div>
-        </div>
-
-        {/* Recent Market Orders */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <i className="fa-solid fa-bag-shopping text-amber-500"></i>
-              <span>So&apos;nggi Market buyurtmalari</span>
-            </h2>
-            <Link to="/market" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-              Barchasi ({counts.total_orders ?? 0}) &rarr;
-            </Link>
-          </div>
-
-          {!overview?.recent_orders?.length ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
-              Hozircha market buyurtmalari mavjud emas.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {overview.recent_orders.slice(0, 5).map((order) => {
-                const badge = ORDER_STATUS_BADGES[order.status] || ORDER_STATUS_BADGES.pending;
-                return (
-                  <div
-                    key={order.id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-700/70"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                        {order.item_title}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        {order.student_name} &bull; {order.group_name}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                        {order.price_coins} Coin
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}>
-                        {badge.label}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Row: Coin Ledger & Quiz Attempts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <i className="fa-solid fa-coins text-amber-500"></i>
-              <span>So&apos;nggi Coin harakatlari</span>
-            </h2>
-            <Link to="/system" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-              To&apos;liq jurnal &rarr;
-            </Link>
-          </div>
-
-          {!overview?.recent_transactions?.length ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
-              Coin tranzaksiyalari hali mavjud emas.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {overview.recent_transactions.slice(0, 6).map((tx) => (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-700/60"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{tx.reason}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                      {tx.student_name} &bull; {SOURCE_LABELS[tx.source_type] || tx.source_type}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-sm font-bold shrink-0 ${
-                      tx.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                    }`}
-                  >
-                    {tx.amount >= 0 ? `+${tx.amount}` : tx.amount} Coin
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">

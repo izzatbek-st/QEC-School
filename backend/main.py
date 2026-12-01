@@ -27,19 +27,6 @@ from database import SessionLocal, engine, get_db
 from quizzes import grade_quiz, parse_quiz_data, public_quiz_data
 from ai_assistant import check_user_rate_limit, generate_ai_reply
 from ai_context import build_platform_knowledge_context
-from market_service import (
-    LESSON_COINS,
-    adjust_quiz_attempt_coins_on_reset,
-    award_student_coins,
-    compute_quiz_coins,
-    get_student_market_overview,
-    migrate_student_coins,
-    purchase_market_item,
-    seed_market_items_if_empty,
-    serialize_market_item,
-    serialize_purchase,
-    serialize_transaction,
-)
 
 production = os.getenv("APP_ENV", "development").lower() == "production"
 secret_key = os.getenv("APP_SECRET_KEY")
@@ -212,22 +199,33 @@ def find_frontend_dir(name: str) -> str | None:
             return str(c)
     return None
 
+def mount_spa(prefix: str, directory: str) -> None:
+    index_file = str(Path(directory) / "index.html")
+
+    @app.get(prefix, include_in_schema=False)
+    @app.head(prefix, include_in_schema=False)
+    def _serve_spa_root(index_path: str = index_file):
+        return FileResponse(index_path, media_type="text/html")
+
+    app.mount(prefix, SinglePageApplication(directory=directory), name=prefix.lstrip("/"))
+
+
 student_frontend_dir = find_frontend_dir("student")
 teacher_frontend_dir = find_frontend_dir("teacher")
 admin_frontend_dir = find_frontend_dir("admin")
 
 if student_frontend_dir:
-    app.mount("/student", SinglePageApplication(directory=student_frontend_dir), name="student")
+    mount_spa("/student", student_frontend_dir)
 
 if teacher_frontend_dir:
-    app.mount("/teacher", SinglePageApplication(directory=teacher_frontend_dir), name="teacher")
+    mount_spa("/teacher", teacher_frontend_dir)
 
 if admin_frontend_dir:
-    app.mount("/admin", SinglePageApplication(directory=admin_frontend_dir), name="admin")
+    mount_spa("/admin", admin_frontend_dir)
 
 @app.get("/", include_in_schema=False)
 def root_redirect():
-    return RedirectResponse(url="/teacher/", status_code=302)
+    return RedirectResponse(url="/teacher", status_code=302)
 
 cors_origins_env = os.getenv("CORS_ORIGINS", "")
 allowed_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
@@ -527,10 +525,9 @@ def ensure_quiz_attempts_columns():
                 t_cols = [row[1] for row in cursor.fetchall()]
                 if "passing_score" not in t_cols:
                     cursor.execute("ALTER TABLE topics ADD COLUMN passing_score INTEGER DEFAULT 70")
-                cursor.execute("PRAGMA table_info(students)")
-                s_cols = [row[1] for row in cursor.fetchall()]
-                if s_cols and "coins" not in s_cols:
-                    cursor.execute("ALTER TABLE students ADD COLUMN coins INTEGER NOT NULL DEFAULT 0")
+                cursor.execute("DROP TABLE IF EXISTS market_purchases")
+                cursor.execute("DROP TABLE IF EXISTS coin_transactions")
+                cursor.execute("DROP TABLE IF EXISTS market_items")
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -550,7 +547,9 @@ def ensure_quiz_attempts_columns():
                 conn.execute(text("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS results_data TEXT"))
                 conn.execute(text("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"))
                 conn.execute(text("ALTER TABLE topics ADD COLUMN IF NOT EXISTS passing_score INTEGER DEFAULT 70"))
-                conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 0"))
+                conn.execute(text("DROP TABLE IF EXISTS market_purchases"))
+                conn.execute(text("DROP TABLE IF EXISTS coin_transactions"))
+                conn.execute(text("DROP TABLE IF EXISTS market_items"))
                 conn.execute(text("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
                         id SERIAL PRIMARY KEY,
@@ -843,10 +842,8 @@ def startup_event():
             try:
                 init_db(db)
                 seed_from_template_if_empty(db)
-                seed_market_items_if_empty(db)
                 normalize_stored_video_urls(db)
                 migrate_student_scores(db)
-                migrate_student_coins(db)
                 settings = db.query(models.Settings).first()
                 if settings and not settings.password.startswith(PASSWORD_PREFIX):
                     settings.password = hash_password(
@@ -1150,8 +1147,6 @@ def delete_group(group_id: int, db: Session = Depends(get_db)):
     if student_ids:
         db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id.in_(student_ids)).delete(synchronize_session=False)
-        db.query(models.MarketPurchase).filter(models.MarketPurchase.student_id.in_(student_ids)).delete(synchronize_session=False)
-        db.query(models.CoinTransaction).filter(models.CoinTransaction.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.Student).filter(models.Student.id.in_(student_ids)).delete(synchronize_session=False)
     db.delete(db_group)
     db.commit()
@@ -1169,7 +1164,6 @@ def get_all_students(db: Session = Depends(get_db)):
             "username": s.username,
             "color": s.color,
             "score": s.score,
-            "coins": s.coins or 0,
             "group_id": s.group_id,
             "group_name": s.group.name if s.group else "Guruhsiz"
         })
@@ -1196,7 +1190,6 @@ def create_student_global(student: schemas.StudentCreateWithGroup, db: Session =
         "username": db_student.username,
         "color": db_student.color,
         "score": db_student.score,
-        "coins": db_student.coins or 0,
         "group_id": db_student.group_id,
         "group_name": group.name
     }
@@ -1251,7 +1244,6 @@ def update_student_credentials(student_id: int, update_data: schemas.StudentUpda
         "username": db_student.username,
         "color": db_student.color,
         "score": db_student.score,
-        "coins": db_student.coins or 0,
         "group_id": db_student.group_id,
         "group_name": db_student.group.name if db_student.group else "Guruhsiz"
     }
@@ -1261,11 +1253,9 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
     db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not db_student:
         raise HTTPException(status_code=404, detail="Student not found")
-    # Clean up student quiz attempts, answers, lesson completions, market history
+    # Clean up student quiz attempts, answers, lesson completions
     db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id == student_id).delete()
     db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id == student_id).delete()
-    db.query(models.MarketPurchase).filter(models.MarketPurchase.student_id == student_id).delete()
-    db.query(models.CoinTransaction).filter(models.CoinTransaction.student_id == student_id).delete()
     db.delete(db_student)
     db.commit()
     return {"message": "Student deleted successfully"}
@@ -1326,7 +1316,6 @@ def get_student_dashboard(
             "initials": student.initials,
             "color": student.color,
             "score": student.score,
-            "coins": student.coins or 0,
             "group_id": student.group_id,
             "group_name": group.name if group else "Noma'lum"
         },
@@ -1337,7 +1326,6 @@ def get_student_dashboard(
             "completed_quizzes": stats["completed_quizzes"],
             "accuracy_pct": stats["accuracy_pct"],
             "total_score": student.score,
-            "coins": student.coins or 0,
             "rank": global_rank,
             "group_rank": group_rank,
             "total_students": len(global_board),
@@ -1604,7 +1592,6 @@ def complete_lesson(
         models.LessonCompletion.topic_id == topic_id
     ).first()
 
-    earned_coins = 0
     if not existing:
         comp = models.LessonCompletion(
             student_id=student_id,
@@ -1614,27 +1601,16 @@ def complete_lesson(
         db.add(comp)
         db.commit()
         recalculate_student_score(student_id, db)
-        earned_coins = award_student_coins(
-            db,
-            student_id=student_id,
-            amount=LESSON_COINS,
-            reason=f"Dars yakunlandi: {topic.title.strip()}",
-            source_type="lesson",
-            source_id=topic_id,
-        )
 
     student = db.query(models.Student).filter(models.Student.id == student_id).first()
     new_total = student.score if student else 0
-    total_coins = (student.coins or 0) if student else 0
     level_info = get_student_level_info(new_total)
 
     return {
-        "message": f"Mavzu muvaffaqiyatli yakunlandi! +20 XP va +{earned_coins} Coin berildi.",
+        "message": "Mavzu muvaffaqiyatli yakunlandi! +20 XP berildi.",
         "completed": True,
         "earned_xp": 20,
-        "earned_coins": earned_coins,
         "total_score": new_total,
-        "total_coins": total_coins,
         "level_info": level_info
     }
 
@@ -1757,17 +1733,6 @@ def submit_quiz_attempt(
     perfect_bonus = 50 if is_perfect else 0
     earned_xp = base_xp + pass_bonus + perfect_bonus
 
-    coins_breakdown = compute_quiz_coins(correct_count, len(questions), is_passed)
-    earned_coins = award_student_coins(
-        db,
-        student_id=student.id,
-        amount=coins_breakdown["total_earned"],
-        reason=f"Test natijasi ({percentage}%): {topic.title.strip()}",
-        source_type="quiz",
-        source_id=topic.id,
-    )
-    db.refresh(student)
-
     return {
         "id": attempt.id,
         "correct": correct_count,
@@ -1786,10 +1751,7 @@ def submit_quiz_attempt(
             "perfect_bonus": perfect_bonus,
             "total_earned": earned_xp
         },
-        "earned_coins": earned_coins,
-        "coins_breakdown": coins_breakdown,
         "total_score": total_score,
-        "total_coins": student.coins or 0,
         "level_info": level_info,
         "attempt_count": 1,
         "questions": result_questions,
@@ -1955,12 +1917,10 @@ def delete_teacher_attempt(
     if not att:
         raise HTTPException(status_code=404, detail="Test natijasi topilmadi")
     student_id = att.student_id
-    topic_id = att.topic_id
     db.delete(att)
     db.commit()
     if student_id:
         recalculate_student_score(student_id, db)
-        adjust_quiz_attempt_coins_on_reset(db, student_id, topic_id)
     return {"message": "Test natijasi bekor qilindi. O'quvchi testni qayta topshirishi mumkin."}
 
 
@@ -2064,199 +2024,8 @@ def ai_chat(
 
 
 # ========================================
-# MARKET & COINS ENDPOINTS
-# ========================================
-
-
-@app.get("/api/student/market")
-def student_market_overview(
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    if current_user["role"] != "student":
-        raise HTTPException(status_code=403, detail="Faqat o'quvchilar uchun")
-    return get_student_market_overview(db, current_user["sub"])
-
-
-@app.post("/api/student/market/buy/{item_id}")
-def student_market_buy(
-    item_id: int,
-    payload: Optional[schemas.MarketBuyRequest] = None,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    if current_user["role"] != "student":
-        raise HTTPException(status_code=403, detail="Faqat o'quvchilar uchun")
-    note = payload.note if payload else None
-    return purchase_market_item(db, current_user["sub"], item_id, note=note)
-
-
-@app.get("/api/teacher/market/items", dependencies=[Depends(require_teacher)])
-def teacher_get_market_items(db: Session = Depends(get_db)):
-    items = db.query(models.MarketItem).order_by(models.MarketItem.id.desc()).all()
-    return [serialize_market_item(item) for item in items]
-
-
-@app.post("/api/teacher/market/items", dependencies=[Depends(require_teacher)])
-def teacher_create_market_item(
-    payload: schemas.MarketItemCreate,
-    db: Session = Depends(get_db),
-):
-    item = models.MarketItem(
-        title=payload.title.strip(),
-        description=payload.description.strip(),
-        price_coins=payload.price_coins,
-        category=payload.category.strip() or "sovg'a",
-        icon=payload.icon.strip() or "fa-gift",
-        image_url=sanitize_stored_media_url(payload.image_url) if payload.image_url else None,
-        stock=payload.stock,
-        is_active=payload.is_active,
-        created_at=datetime.utcnow(),
-    )
-    db.add(item)
-    db.commit()
-    db.refresh(item)
-    return serialize_market_item(item)
-
-
-@app.put("/api/teacher/market/items/{item_id}", dependencies=[Depends(require_teacher)])
-def teacher_update_market_item(
-    item_id: int,
-    payload: schemas.MarketItemUpdate,
-    db: Session = Depends(get_db),
-):
-    item = db.query(models.MarketItem).filter(models.MarketItem.id == item_id).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Mahsulot topilmadi")
-
-    if payload.title is not None:
-        item.title = payload.title.strip()
-    if payload.description is not None:
-        item.description = payload.description.strip()
-    if payload.price_coins is not None:
-        item.price_coins = payload.price_coins
-    if payload.category is not None:
-        item.category = payload.category.strip() or "sovg'a"
-    if payload.icon is not None:
-        item.icon = payload.icon.strip() or "fa-gift"
-    if payload.image_url is not None:
-        clean_img = sanitize_stored_media_url(payload.image_url)
-        item.image_url = clean_img if clean_img else None
-    if payload.clear_stock:
-        item.stock = None
-    elif payload.stock is not None:
-        item.stock = payload.stock
-    if payload.is_active is not None:
-        item.is_active = payload.is_active
-
-    db.commit()
-    db.refresh(item)
-    return serialize_market_item(item)
-
-
-@app.delete("/api/teacher/market/items/{item_id}", dependencies=[Depends(require_teacher)])
-def teacher_delete_market_item(item_id: int, db: Session = Depends(get_db)):
-    item = db.query(models.MarketItem).filter(models.MarketItem.id == item_id).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Mahsulot topilmadi")
-    db.query(models.MarketPurchase).filter(
-        models.MarketPurchase.item_id == item_id
-    ).update({models.MarketPurchase.item_id: None}, synchronize_session=False)
-    db.delete(item)
-    db.commit()
-    return {"message": "Mahsulot o'chirildi"}
-
-
-@app.get("/api/teacher/market/orders", dependencies=[Depends(require_teacher)])
-def teacher_get_market_orders(db: Session = Depends(get_db)):
-    orders = (
-        db.query(models.MarketPurchase)
-        .order_by(models.MarketPurchase.created_at.desc(), models.MarketPurchase.id.desc())
-        .all()
-    )
-    return [serialize_purchase(order, include_student=True) for order in orders]
-
-
-@app.put("/api/teacher/market/orders/{order_id}", dependencies=[Depends(require_teacher)])
-def teacher_update_market_order_status(
-    order_id: int,
-    payload: schemas.MarketOrderStatusUpdate,
-    db: Session = Depends(get_db),
-):
-    order = db.query(models.MarketPurchase).filter(models.MarketPurchase.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Buyurtma topilmadi")
-    if order.status != "pending":
-        raise HTTPException(
-            status_code=400,
-            detail="Faqat kutilayotgan buyurtma holatini o'zgartirish mumkin",
-        )
-
-    order.status = payload.status
-    if payload.note is not None:
-        clean_note = payload.note.strip()
-        if clean_note:
-            order.note = clean_note
-    order.updated_at = datetime.utcnow()
-
-    if payload.status == "cancelled":
-        student = db.query(models.Student).filter(models.Student.id == order.student_id).first()
-        if student:
-            student.coins = (student.coins or 0) + order.price_coins
-            db.add(
-                models.CoinTransaction(
-                    student_id=student.id,
-                    amount=order.price_coins,
-                    reason=f"Buyurtma bekor qilindi (qaytarildi): {order.item_title}",
-                    source_type="refund",
-                    source_id=order.id,
-                    created_at=datetime.utcnow(),
-                )
-            )
-        if order.item_id is not None:
-            item = db.query(models.MarketItem).filter(models.MarketItem.id == order.item_id).first()
-            if item and item.stock is not None:
-                item.stock += 1
-
-    db.commit()
-    db.refresh(order)
-    return serialize_purchase(order, include_student=True)
-
-
-@app.post("/api/teacher/students/{student_id}/coins", dependencies=[Depends(require_teacher)])
-def teacher_grant_student_coins(
-    student_id: int,
-    payload: schemas.TeacherCoinGrantRequest,
-    db: Session = Depends(get_db),
-):
-    student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
-    award_student_coins(
-        db,
-        student_id=student.id,
-        amount=payload.amount,
-        reason=payload.reason.strip(),
-        source_type="bonus",
-    )
-    db.refresh(student)
-    return {"student_id": student.id, "coins": student.coins or 0}
-
-
-# ========================================
 # SUPER ADMIN ENDPOINTS
 # ========================================
-
-def _serialize_admin_coin_tx(tx: models.CoinTransaction) -> dict:
-    student = tx.student
-    group = student.group if student else None
-    payload = serialize_transaction(tx)
-    payload["student_id"] = tx.student_id
-    payload["student_name"] = student.name if student else "Noma'lum"
-    payload["student_username"] = student.username if student else ""
-    payload["group_name"] = group.name if group else "Guruhsiz"
-    return payload
-
 
 @app.get("/api/admin/overview")
 def get_admin_overview(
@@ -2272,18 +2041,6 @@ def get_admin_overview(
     teacher_settings = db.query(models.Settings).first()
     students = db.query(models.Student).all()
 
-    recent_orders = (
-        db.query(models.MarketPurchase)
-        .order_by(models.MarketPurchase.created_at.desc(), models.MarketPurchase.id.desc())
-        .limit(8)
-        .all()
-    )
-    recent_transactions = (
-        db.query(models.CoinTransaction)
-        .order_by(models.CoinTransaction.created_at.desc(), models.CoinTransaction.id.desc())
-        .limit(10)
-        .all()
-    )
     recent_attempts = (
         db.query(models.QuizAttempt)
         .order_by(models.QuizAttempt.updated_at.desc(), models.QuizAttempt.id.desc())
@@ -2312,15 +2069,8 @@ def get_admin_overview(
             "students": len(students),
             "completions": db.query(models.LessonCompletion).count(),
             "attempts": db.query(models.QuizAttempt).count(),
-            "market_items": db.query(models.MarketItem).count(),
-            "active_market_items": db.query(models.MarketItem).filter(models.MarketItem.is_active.is_(True)).count(),
-            "pending_orders": db.query(models.MarketPurchase).filter(models.MarketPurchase.status == "pending").count(),
-            "total_orders": db.query(models.MarketPurchase).count(),
-            "total_coins": sum((s.coins or 0) for s in students),
             "total_score": sum((s.score or 0) for s in students),
         },
-        "recent_orders": [serialize_purchase(o, include_student=True) for o in recent_orders],
-        "recent_transactions": [_serialize_admin_coin_tx(tx) for tx in recent_transactions],
         "recent_attempts": [
             {
                 "id": att.id,
@@ -2422,51 +2172,6 @@ def admin_update_password(
     }
 
 
-@app.post("/api/admin/students/{student_id}/coins-adjust", dependencies=[Depends(require_admin)])
-def admin_adjust_student_coins(
-    student_id: int,
-    payload: schemas.AdminCoinAdjustRequest,
-    db: Session = Depends(get_db),
-):
-    if payload.delta == 0:
-        raise HTTPException(status_code=400, detail="Coin miqdori 0 dan farqli bo'lishi kerak")
-
-    student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
-
-    prev_coins = student.coins or 0
-    new_coins = max(0, prev_coins + payload.delta)
-    actual_delta = new_coins - prev_coins
-    student.coins = new_coins
-
-    if actual_delta != 0:
-        db.add(
-            models.CoinTransaction(
-                student_id=student.id,
-                amount=actual_delta,
-                reason=payload.reason.strip(),
-                source_type="bonus",
-                created_at=datetime.utcnow(),
-            )
-        )
-    db.commit()
-    db.refresh(student)
-    return {"student_id": student.id, "coins": student.coins or 0, "delta": actual_delta}
-
-
-@app.get("/api/admin/coin-transactions", dependencies=[Depends(require_admin)])
-def admin_list_coin_transactions(limit: int = 100, db: Session = Depends(get_db)):
-    safe_limit = min(max(limit, 1), 300)
-    rows = (
-        db.query(models.CoinTransaction)
-        .order_by(models.CoinTransaction.created_at.desc(), models.CoinTransaction.id.desc())
-        .limit(safe_limit)
-        .all()
-    )
-    return [_serialize_admin_coin_tx(tx) for tx in rows]
-
-
 @app.post("/api/admin/recalculate", dependencies=[Depends(require_admin)])
 def admin_recalculate_platform(db: Session = Depends(get_db)):
     blocks = db.query(models.Block).all()
@@ -2478,7 +2183,6 @@ def admin_recalculate_platform(db: Session = Depends(get_db)):
     for student in students:
         recalculate_student_score(student.id, db)
 
-    migrate_student_coins(db)
     return {
         "message": "Barcha blok mavzulari va o'quvchi ballari qayta hisoblandi",
         "blocks_updated": len(blocks),

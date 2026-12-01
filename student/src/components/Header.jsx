@@ -1,29 +1,9 @@
-import React, { useContext, useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useContext } from 'react';
 import { ThemeContext } from '../context/ThemeContext';
-import { API_URL, apiFetch } from '../api';
 import AccessibilityTriggerButton from './AccessibilityTriggerButton';
 
 const Header = ({ toggleSidebar }) => {
   const { theme, toggleTheme } = useContext(ThemeContext);
-  const [coins, setCoins] = useState(null);
-
-  const loadCoins = useCallback(() => {
-    apiFetch(`${API_URL}/student/market`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && typeof data.coins === 'number') {
-          setCoins(data.coins);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    loadCoins();
-    window.addEventListener('qec-coins-updated', loadCoins);
-    return () => window.removeEventListener('qec-coins-updated', loadCoins);
-  }, [loadCoins]);
 
   return (
     <header className="bg-white dark:bg-gray-800 shadow-sm min-h-16 py-2 flex items-center justify-between px-4 sm:px-6 z-10 transition-colors duration-200">
@@ -40,14 +20,6 @@ const Header = ({ toggleSidebar }) => {
       </div>
 
       <div className="flex items-center space-x-2 sm:space-x-3">
-        <Link
-          to="/market"
-          title="QEC Market — Coin balansi"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-xs sm:text-sm font-bold transition"
-        >
-          <i className="fa-solid fa-coins text-amber-500"></i>
-          <span>{coins !== null ? coins : '—'}</span>
-        </Link>
         <AccessibilityTriggerButton />
         <button type="button" onClick={toggleTheme} className="p-2 text-gray-500 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition">
           <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-xl`}></i>

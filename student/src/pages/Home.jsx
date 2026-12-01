@@ -148,13 +148,6 @@ const Home = () => {
               <span>Darslarni boshlash</span>
             </Link>
             <Link
-              to="/market"
-              className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-sm shadow-lg shadow-black/15 transition flex items-center gap-2"
-            >
-              <i className="fa-solid fa-coins text-xs"></i>
-              <span>Market ({data.stats?.coins ?? data.student?.coins ?? 0} Coin)</span>
-            </Link>
-            <Link
               to="/results"
               className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 backdrop-blur-md transition flex items-center gap-2"
             >
@@ -213,33 +206,33 @@ const Home = () => {
           </div>
         </div>
 
-        {/* XP & COIN EARNING HINTS */}
+        {/* XP EARNING HINTS */}
         <div className="pt-2 border-t border-gray-100 dark:border-gray-700/60 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 flex items-center gap-2">
             <i className="fa-solid fa-book-open text-indigo-500"></i>
             <div>
-              <span className="font-bold text-gray-900 dark:text-white block">+20 XP · +10 Coin</span>
+              <span className="font-bold text-gray-900 dark:text-white block">+20 XP</span>
               <span className="text-gray-500 dark:text-gray-400">Dars o'qish</span>
             </div>
           </div>
           <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 flex items-center gap-2">
             <i className="fa-solid fa-circle-check text-emerald-500"></i>
             <div>
-              <span className="font-bold text-gray-900 dark:text-white block">+10 XP · +5 Coin</span>
+              <span className="font-bold text-gray-900 dark:text-white block">+10 XP</span>
               <span className="text-gray-500 dark:text-gray-400">Har bir to'g'ri javob</span>
             </div>
           </div>
           <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 flex items-center gap-2">
             <i className="fa-solid fa-bolt text-amber-500"></i>
             <div>
-              <span className="font-bold text-gray-900 dark:text-white block">+30 XP · +15 Coin</span>
+              <span className="font-bold text-gray-900 dark:text-white block">+30 XP</span>
               <span className="text-gray-500 dark:text-gray-400">Testdan o'tish</span>
             </div>
           </div>
           <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 flex items-center gap-2">
             <i className="fa-solid fa-star text-purple-500"></i>
             <div>
-              <span className="font-bold text-gray-900 dark:text-white block">+50 XP · +25 Coin</span>
+              <span className="font-bold text-gray-900 dark:text-white block">+50 XP</span>
               <span className="text-gray-500 dark:text-gray-400">100% mukammal</span>
             </div>
           </div>
@@ -314,7 +307,7 @@ const Home = () => {
       </div>
 
       {/* QUICK NAVIGATION TILES */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <Link
           to="/database"
           className="group bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-md transition duration-200 flex items-center justify-between"
@@ -333,26 +326,6 @@ const Home = () => {
             </div>
           </div>
           <i className="fa-solid fa-arrow-right text-gray-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition duration-200"></i>
-        </Link>
-
-        <Link
-          to="/market"
-          className="group bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-700/80 hover:border-amber-300 dark:hover:border-amber-600 hover:shadow-md transition duration-200 flex items-center justify-between"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl group-hover:scale-110 transition duration-200">
-              <i className="fa-solid fa-store"></i>
-            </div>
-            <div>
-              <h4 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition">
-                QEC Market ({data.stats?.coins ?? data.student?.coins ?? 0} Coin)
-              </h4>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Yig'ilgan coinlar evaziga sovg'alar va buyumlar xarid qilish
-              </p>
-            </div>
-          </div>
-          <i className="fa-solid fa-arrow-right text-gray-400 group-hover:text-amber-600 group-hover:translate-x-1 transition duration-200"></i>
         </Link>
 
         <Link

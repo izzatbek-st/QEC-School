@@ -10,7 +10,6 @@ const TEACHER_LINKS = [
   { to: '/groups', icon: 'fa-user-group', label: 'Guruhlarim' },
   { to: '/students', icon: 'fa-graduation-cap', label: "O'quvchilarim" },
   { to: '/results', icon: 'fa-trophy', label: 'Natijalar' },
-  { to: '/market', icon: 'fa-store', label: 'Market' },
   { to: '/settings', icon: 'fa-gear', label: 'Sozlamalar' },
 ];
 
@@ -20,7 +19,6 @@ const ADMIN_LINKS = [
   { to: '/groups', icon: 'fa-user-group', label: 'Guruhlar' },
   { to: '/students', icon: 'fa-graduation-cap', label: "O'quvchilar" },
   { to: '/results', icon: 'fa-trophy', label: 'Natijalar' },
-  { to: '/market', icon: 'fa-store', label: 'QEC Market' },
   { to: '/system', icon: 'fa-sliders', label: "O'qituvchi & Tizim" },
   { to: '/settings', icon: 'fa-gear', label: 'Platforma sozlamalari' },
 ];
@@ -140,7 +138,7 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
 
           {IS_ADMIN_PANEL && (
             <a
-              href="/teacher/"
+              href="/teacher"
               target="_blank"
               rel="noopener noreferrer"
               className="w-full flex items-center space-x-3 py-2.5 px-4 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white font-medium transition duration-150 border-t border-slate-800 mt-2"
@@ -153,7 +151,7 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
           )}
 
           <a
-            href="/student/"
+            href="/student"
             target="_blank"
             rel="noopener noreferrer"
             className={`w-full flex items-center space-x-3 py-2.5 px-4 rounded-xl font-medium transition duration-150 ${

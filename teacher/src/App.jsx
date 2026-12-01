@@ -6,7 +6,6 @@ import Database from './pages/Database';
 import Groups from './pages/Groups';
 import Students from './pages/Students';
 import Results from './pages/Results';
-import Market from './pages/Market';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 import BlockDetails from './pages/BlockDetails';
@@ -79,7 +78,6 @@ function App() {
           <Route path="groups" element={<Groups />} />
           <Route path="students" element={<Students />} />
           <Route path="results" element={<Results />} />
-          <Route path="market" element={<Market />} />
           <Route path="system" element={IS_ADMIN_PANEL ? <AdminSystem /> : <Navigate to="/" replace />} />
           <Route path="settings" element={<Settings />} />
         </Route>

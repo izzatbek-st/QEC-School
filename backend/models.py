@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, ForeignKey, Table, UniqueConstraint
+from sqlalchemy import Column, DateTime, Integer, String, ForeignKey, Table, UniqueConstraint
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -68,7 +68,6 @@ class Student(Base):
     color = Column(String, default="bg-indigo-100 text-indigo-600")
     group_id = Column(Integer, ForeignKey("groups.id"))
     score = Column(Integer, default=0)
-    coins = Column(Integer, nullable=False, default=0)
 
     group = relationship("Group", back_populates="students")
 
@@ -108,53 +107,6 @@ class LessonCompletion(Base):
 
     student = relationship("Student", backref="lesson_completions")
     topic = relationship("Topic", backref="lesson_completions")
-
-
-class MarketItem(Base):
-    __tablename__ = "market_items"
-
-    id = Column(Integer, primary_key=True, index=True)
-    title = Column(String, nullable=False)
-    description = Column(String, nullable=False, default="")
-    price_coins = Column(Integer, nullable=False)
-    category = Column(String, nullable=False, default="sovg'a")
-    icon = Column(String, nullable=False, default="fa-gift")
-    image_url = Column(String, nullable=True)
-    stock = Column(Integer, nullable=True)  # None means unlimited stock
-    is_active = Column(Boolean, nullable=False, default=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-
-
-class MarketPurchase(Base):
-    __tablename__ = "market_purchases"
-
-    id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
-    item_id = Column(Integer, ForeignKey("market_items.id"), nullable=True)
-    item_title = Column(String, nullable=False)
-    item_icon = Column(String, nullable=False, default="fa-gift")
-    price_coins = Column(Integer, nullable=False)
-    status = Column(String, nullable=False, default="pending")  # pending, delivered, cancelled
-    note = Column(String, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    student = relationship("Student", backref="market_purchases")
-    item = relationship("MarketItem")
-
-
-class CoinTransaction(Base):
-    __tablename__ = "coin_transactions"
-
-    id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
-    amount = Column(Integer, nullable=False)
-    reason = Column(String, nullable=False)
-    source_type = Column(String, nullable=False)  # lesson, quiz, purchase, refund, bonus, migration
-    source_id = Column(Integer, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-
-    student = relationship("Student", backref="coin_transactions")
 
 
 class AdminAccount(Base):
