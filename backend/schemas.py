@@ -9,6 +9,7 @@ class SettingsBase(BaseModel):
     theme: str
     default_card_number: Optional[str] = None
     default_card_holder: Optional[str] = None
+    admin_contact: Optional[str] = None
 
 class SettingsCreate(SettingsBase):
     pass
@@ -72,6 +73,7 @@ class StudentUpdate(BaseModel):
 class Student(StudentBase):
     id: int
     group_id: int
+    balance_uzs: int = 0
     branch_id: Optional[int] = None
     branch_name: Optional[str] = None
     class Config:
@@ -81,6 +83,7 @@ class StudentDetail(StudentBase):
     id: int
     group_id: int
     group_name: Optional[str] = None
+    balance_uzs: int = 0
     branch_id: Optional[int] = None
     branch_name: Optional[str] = None
     class Config:
@@ -218,6 +221,13 @@ class ManualEnrollmentCreate(BaseModel):
 class PremiumCardConfigUpdate(BaseModel):
     default_card_number: Optional[str] = Field(default=None, max_length=60)
     default_card_holder: Optional[str] = Field(default=None, max_length=120)
+    admin_contact: Optional[str] = Field(default=None, max_length=180)
+
+
+class AdminBalanceUpdate(BaseModel):
+    amount_uzs: int = Field(ge=1, le=100_000_000)
+    action: str = Field(default="topup", pattern="^(topup|deduct)$")
+    note: Optional[str] = Field(default=None, max_length=300)
 
 
 class CourseCardUpdate(BaseModel):

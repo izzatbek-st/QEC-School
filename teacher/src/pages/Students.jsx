@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { API_URL, apiFetch } from '../api';
+import { API_URL, ADMIN_API_URL, apiFetch } from '../api';
 import { IS_ADMIN_PANEL } from '../config/panelMode';
 
 const Students = () => {
@@ -15,6 +15,11 @@ const Students = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Admin student balance modal
+  const [balanceStudent, setBalanceStudent] = useState(null);
+  const [balanceForm, setBalanceForm] = useState({ action: 'topup', amount_uzs: '', note: '' });
+  const [savingBalance, setSavingBalance] = useState(false);
 
   const fetchStudents = () => {
     setLoading(true);
@@ -157,6 +162,44 @@ const Students = () => {
     setIsEditModalOpen(true);
   };
 
+  const openBalanceModal = (student) => {
+    setBalanceStudent(student);
+    setBalanceForm({ action: 'topup', amount_uzs: '', note: '' });
+  };
+
+  const handleSaveBalance = async (e) => {
+    e.preventDefault();
+    if (!balanceStudent || savingBalance) return;
+    const amount = parseInt(balanceForm.amount_uzs, 10);
+    if (!amount || amount <= 0) {
+      alert("Summani to'g'ri kiriting (0 dan katta so'm)!");
+      return;
+    }
+    setSavingBalance(true);
+    try {
+      const res = await apiFetch(`${ADMIN_API_URL}/students/${balanceStudent.id}/balance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: balanceForm.action,
+          amount_uzs: amount,
+          note: balanceForm.note.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Hisobni yangilashda xatolik");
+      setStudents((prev) =>
+        prev.map((s) => (s.id === balanceStudent.id ? { ...s, balance_uzs: data.balance_uzs } : s))
+      );
+      setBalanceStudent(null);
+      alert(data.message);
+    } catch (err) {
+      alert(err.message || 'Xatolik yuz berdi');
+    } finally {
+      setSavingBalance(false);
+    }
+  };
+
   // Filter & sorting
   const filteredStudents = students
     .filter(s => {
@@ -297,6 +340,7 @@ const Students = () => {
                   <th className="py-3.5 px-4">O'quvchi</th>
                   <th className="py-3.5 px-4">Login (Username)</th>
                   <th className="py-3.5 px-4">Guruhi</th>
+                  {IS_ADMIN_PANEL && <th className="py-3.5 px-4">Hisob (Balans)</th>}
                   <th className="py-3.5 px-4 text-center">Ball (XP)</th>
                   <th className="py-3.5 px-4 text-right">Amallar</th>
                 </tr>
@@ -337,6 +381,14 @@ const Students = () => {
                         </div>
                       )}
                     </td>
+                    {IS_ADMIN_PANEL && (
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 text-xs bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg whitespace-nowrap">
+                          <i className="fa-solid fa-wallet text-[10px]"></i>
+                          {Number(st.balance_uzs || 0).toLocaleString('ru-RU')} so&apos;m
+                        </span>
+                      </td>
+                    )}
                     <td className="py-3.5 px-4 text-center">
                       <span className="inline-flex items-center font-bold text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-1 rounded-lg">
                         <i className="fa-solid fa-trophy text-[10px] mr-1"></i>
@@ -345,6 +397,16 @@ const Students = () => {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end space-x-1.5">
+                        {IS_ADMIN_PANEL && (
+                          <button
+                            onClick={() => openBalanceModal(st)}
+                            className="px-2.5 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 flex items-center justify-center gap-1 text-xs font-semibold transition"
+                            title="Hisobga pul qo'shish / boshqarish"
+                          >
+                            <i className="fa-solid fa-wallet text-[11px]"></i>
+                            <span>+ Balans</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => openEditModal(st)}
                           className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 flex items-center justify-center transition"
@@ -557,6 +619,130 @@ const Students = () => {
                 >
                   {isSubmitting && <i className="fa-solid fa-spinner fa-spin text-xs"></i>}
                   <span>Saqlash</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Balance Modal */}
+      {IS_ADMIN_PANEL && balanceStudent && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 border border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <i className="fa-solid fa-wallet text-emerald-500"></i>
+                  <span>O&apos;quvchi hisobini boshqarish</span>
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  {balanceStudent.name} (@{balanceStudent.username}) &bull; Joriy balans:{' '}
+                  <b className="text-emerald-600 dark:text-emerald-400">
+                    {Number(balanceStudent.balance_uzs || 0).toLocaleString('ru-RU')} so&apos;m
+                  </b>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBalanceStudent(null)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <i className="fa-solid fa-xmark text-lg"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBalance} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setBalanceForm((prev) => ({ ...prev, action: 'topup' }))}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    balanceForm.action === 'topup'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <i className="fa-solid fa-plus mr-1.5"></i>
+                  Hisobga qo&apos;shish
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBalanceForm((prev) => ({ ...prev, action: 'deduct' }))}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    balanceForm.action === 'deduct'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <i className="fa-solid fa-minus mr-1.5"></i>
+                  Ayirish / tuzatish
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Summa (so&apos;m) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100000000}
+                  value={balanceForm.amount_uzs}
+                  onChange={(e) => setBalanceForm((prev) => ({ ...prev, amount_uzs: e.target.value }))}
+                  placeholder="Masalan: 150000"
+                  required
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[50000, 100000, 150000, 250000, 500000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBalanceForm((prev) => ({ ...prev, amount_uzs: String(preset) }))}
+                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-[11px] font-semibold transition"
+                    >
+                      +{preset.toLocaleString('ru-RU')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Izoh (ixtiyoriy)
+                </label>
+                <input
+                  type="text"
+                  value={balanceForm.note}
+                  onChange={(e) => setBalanceForm((prev) => ({ ...prev, note: e.target.value }))}
+                  placeholder="Masalan: Naqd yoki karta orqali to'landi"
+                  className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-gray-100 dark:border-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setBalanceStudent(null)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl text-sm font-medium"
+                >
+                  Bekor qilish
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBalance}
+                  className={`px-5 py-2 text-white rounded-xl text-sm font-bold shadow-sm transition disabled:opacity-60 ${
+                    balanceForm.action === 'topup'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
+                >
+                  {savingBalance
+                    ? 'Saqlanmoqda...'
+                    : balanceForm.action === 'topup'
+                    ? "Hisobga qo'shish"
+                    : 'Balansdan ayirish'}
                 </button>
               </div>
             </form>

@@ -34,6 +34,7 @@ class Settings(Base):
     theme = Column(String, default="light")
     default_card_number = Column(String, nullable=True)
     default_card_holder = Column(String, nullable=True)
+    admin_contact = Column(String, nullable=True)
 
 class Block(Base):
     __tablename__ = "blocks"
@@ -99,6 +100,7 @@ class Student(Base):
     color = Column(String, default="bg-indigo-100 text-indigo-600")
     group_id = Column(Integer, ForeignKey("groups.id"))
     score = Column(Integer, default=0)
+    balance_uzs = Column(Integer, nullable=False, default=0)
     branch_id = Column(Integer, ForeignKey("branches.id"), nullable=True, index=True)
 
     branch = relationship("Branch")
@@ -167,6 +169,22 @@ class CourseEnrollment(Base):
 
     student = relationship("Student", backref="course_enrollments")
     block = relationship("Block", backref="course_enrollments")
+
+
+class BalanceTransaction(Base):
+    __tablename__ = "balance_transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
+    amount_uzs = Column(Integer, nullable=False)  # positive for top-up, negative for purchase/deduct
+    balance_after = Column(Integer, nullable=False, default=0)
+    tx_type = Column(String, nullable=False, default="admin_topup")  # admin_topup | admin_deduct | course_purchase
+    block_id = Column(Integer, ForeignKey("blocks.id"), nullable=True, index=True)
+    note = Column(String, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    student = relationship("Student", backref="balance_transactions")
+    block = relationship("Block")
 
 
 class TeacherAccount(Base):

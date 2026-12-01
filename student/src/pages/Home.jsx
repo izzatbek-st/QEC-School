@@ -129,6 +129,13 @@ const Home = () => {
                 <i className={`fa-solid ${levelMeta.icon}`}></i>
                 Daraja {level}: {data.level_info?.title || levelMeta.title}
               </span>
+              <Link
+                to="/premium"
+                className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 flex items-center gap-1.5 hover:bg-emerald-400/30 transition"
+              >
+                <i className="fa-solid fa-wallet"></i>
+                Balans: {Number(data.student?.balance_uzs || 0).toLocaleString('ru-RU')} so&apos;m
+              </Link>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">

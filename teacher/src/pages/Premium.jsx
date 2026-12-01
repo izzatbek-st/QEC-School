@@ -25,7 +25,13 @@ const Premium = () => {
   const [courses, setCourses] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
   const [students, setStudents] = useState([]);
-  const [cardConfig, setCardConfig] = useState({ default_card_number: '', default_card_holder: '' });
+  const [cardConfig, setCardConfig] = useState({
+    default_card_number: '',
+    default_card_holder: '',
+    admin_contact: '',
+  });
+  const [balanceTransactions, setBalanceTransactions] = useState([]);
+  const [totalStudentBalance, setTotalStudentBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [savingCard, setSavingCard] = useState(false);
   const [cardFeedback, setCardFeedback] = useState('');
@@ -42,6 +48,11 @@ const Premium = () => {
   const [grantForm, setGrantForm] = useState({ student_id: '', block_id: '', note: '' });
   const [savingGrant, setSavingGrant] = useState(false);
 
+  // Admin student balance top-up modal
+  const [isBalanceModalOpen, setIsBalanceModalOpen] = useState(false);
+  const [balanceForm, setBalanceForm] = useState({ student_id: '', action: 'topup', amount_uzs: '', note: '' });
+  const [savingBalance, setSavingBalance] = useState(false);
+
   const reloadOverview = async () => {
     try {
       const res = await apiFetch(`${API_URL}/premium/overview`);
@@ -50,9 +61,12 @@ const Premium = () => {
       setCourses(Array.isArray(data.courses) ? data.courses : []);
       setEnrollments(Array.isArray(data.enrollments) ? data.enrollments : []);
       setStudents(Array.isArray(data.students) ? data.students : []);
+      setBalanceTransactions(Array.isArray(data.balance_transactions) ? data.balance_transactions : []);
+      setTotalStudentBalance(data.total_student_balance || 0);
       setCardConfig({
         default_card_number: data.default_card_number || '',
         default_card_holder: data.default_card_holder || '',
+        admin_contact: data.admin_contact || '',
       });
     } catch (err) {
       console.error(err);
@@ -71,9 +85,12 @@ const Premium = () => {
         setCourses(Array.isArray(data.courses) ? data.courses : []);
         setEnrollments(Array.isArray(data.enrollments) ? data.enrollments : []);
         setStudents(Array.isArray(data.students) ? data.students : []);
+        setBalanceTransactions(Array.isArray(data.balance_transactions) ? data.balance_transactions : []);
+        setTotalStudentBalance(data.total_student_balance || 0);
         setCardConfig({
           default_card_number: data.default_card_number || '',
           default_card_holder: data.default_card_holder || '',
+          admin_contact: data.admin_contact || '',
         });
       })
       .catch(console.error)
@@ -201,6 +218,38 @@ const Premium = () => {
     }
   };
 
+  const handleSaveStudentBalance = async (e) => {
+    e.preventDefault();
+    if (!IS_ADMIN_PANEL || savingBalance || !balanceForm.student_id) return;
+    const amount = parseInt(balanceForm.amount_uzs, 10);
+    if (!amount || amount <= 0) {
+      alert("Summani to'g'ri kiriting!");
+      return;
+    }
+    setSavingBalance(true);
+    try {
+      const res = await apiFetch(`${ADMIN_API_URL}/students/${balanceForm.student_id}/balance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: balanceForm.action,
+          amount_uzs: amount,
+          note: balanceForm.note.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Balansni yangilashda xatolik");
+      setIsBalanceModalOpen(false);
+      setBalanceForm({ student_id: '', action: 'topup', amount_uzs: '', note: '' });
+      await reloadOverview();
+      alert(data.message);
+    } catch (err) {
+      alert(err.message || 'Xatolik yuz berdi');
+    } finally {
+      setSavingBalance(false);
+    }
+  };
+
   const pendingCount = enrollments.filter((e) => e.status === 'pending').length;
   const activeCount = enrollments.filter((e) => e.status === 'active').length;
   const totalRevenue = courses.reduce((sum, c) => sum + (c.revenue_uzs || 0), 0);
@@ -236,6 +285,24 @@ const Premium = () => {
             <i className="fa-solid fa-plus"></i>
             <span>Bazadan blok qo&apos;shish</span>
           </Link>
+          {IS_ADMIN_PANEL && students.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setBalanceForm({
+                  student_id: students[0] ? String(students[0].id) : '',
+                  action: 'topup',
+                  amount_uzs: '',
+                  note: '',
+                });
+                setIsBalanceModalOpen(true);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2"
+            >
+              <i className="fa-solid fa-wallet"></i>
+              <span>Hisob to&apos;ldirish</span>
+            </button>
+          )}
           {IS_ADMIN_PANEL && courses.length > 0 && (
             <button
               type="button"
@@ -257,7 +324,7 @@ const Premium = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${IS_ADMIN_PANEL ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
         <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
             <i className="fa-solid fa-crown"></i>
@@ -273,7 +340,7 @@ const Premium = () => {
             <i className="fa-solid fa-users-rectangle"></i>
           </div>
           <div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Faol xaridlar / Kutilayotgan</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Sotib olingan kurslar</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">
               {activeCount} ta
               {pendingCount > 0 && (
@@ -287,16 +354,28 @@ const Premium = () => {
 
         <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl">
-            <i className="fa-solid fa-wallet"></i>
+            <i className="fa-solid fa-coins"></i>
           </div>
           <div>
             <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Umumiy tushum</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatPrice(totalRevenue)}</p>
           </div>
         </div>
+
+        {IS_ADMIN_PANEL && (
+          <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 flex items-center justify-center text-xl">
+              <i className="fa-solid fa-wallet"></i>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">O&apos;quvchilar balansi</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatPrice(totalStudentBalance)}</p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Default Payment Card Configuration (Admin only) / Read-only Status (Teacher) */}
+      {/* Default Payment Card & Contact Configuration (Admin only) / Read-only Status (Teacher) */}
       {IS_ADMIN_PANEL ? (
         <form
           onSubmit={handleSaveDefaultCard}
@@ -306,10 +385,10 @@ const Premium = () => {
             <div>
               <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <i className="fa-regular fa-credit-card text-indigo-500"></i>
-                <span>Yagona to&apos;lov kartasi (Barcha kurslar uchun)</span>
+                <span>To&apos;lov va Admin aloqa ma&apos;lumotlari</span>
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Admin bitta karta biriktiradi va ushbu karta barcha pulli kurslar uchun umumiy amal qiladi. O&apos;qituvchilar karta raqamini o&apos;zgartira olmaydi.
+                O&apos;quvchi hisobini to&apos;ldirish uchun siz bilan bog&apos;lanib to&apos;lov qiladi; siz esa uning hisobiga pul qo&apos;shasiz va o&apos;quvchi balans orqali kurs sotib oladi.
               </p>
             </div>
             {cardFeedback && (
@@ -320,10 +399,10 @@ const Premium = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <div>
               <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
-                Karta raqami (Uzcard / Humo)
+                Karta raqami (ixtiyoriy)
               </label>
               <input
                 type="text"
@@ -345,12 +424,24 @@ const Premium = () => {
                 className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                Admin aloqa (Telegram / Telefon)
+              </label>
+              <input
+                type="text"
+                value={cardConfig.admin_contact}
+                onChange={(e) => setCardConfig((prev) => ({ ...prev, admin_contact: e.target.value }))}
+                placeholder="@admin yoki +998 90 ..."
+                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
             <button
               type="submit"
               disabled={savingCard}
               className="px-5 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm transition disabled:opacity-60"
             >
-              {savingCard ? 'Saqlanmoqda...' : 'Kartani saqlash'}
+              {savingCard ? 'Saqlanmoqda...' : 'Saqlash'}
             </button>
           </div>
         </form>
@@ -358,36 +449,30 @@ const Premium = () => {
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <i className="fa-solid fa-shield-halved"></i>
+              <i className="fa-solid fa-wallet"></i>
             </div>
             <div>
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                Yagona to&apos;lov kartasi faqat Super Admin tomonidan boshqariladi
+                To&apos;lovlar va hisob balansini faqat Super Admin boshqaradi
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Siz yaratgan barcha pulli kurslar uchun to&apos;lovlar Admin biriktirgan yagona kartaga qabul qilinadi va Admin tasdig&apos;i bilan ochiladi.
+                O&apos;quvchilar Super Admin bilan bog&apos;lanib balansini to&apos;ldiradi va o&apos;sha balans hisobidan siz belgilagan narxda kurslarni sotib oladi.
               </p>
             </div>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 self-start sm:self-center ${
-              cardConfig.default_card_number
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-            }`}
-          >
-            <i className={`fa-solid ${cardConfig.default_card_number ? 'fa-circle-check' : 'fa-clock'}`}></i>
-            {cardConfig.default_card_number ? 'Admin kartasi ulangan' : 'Admin kartasi kutilmoqda'}
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 self-start sm:self-center bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+            <i className="fa-solid fa-circle-check"></i>
+            Balans tizimi faol
           </span>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700 overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab('courses')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition ${
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 whitespace-nowrap transition ${
             activeTab === 'courses'
               ? 'border-amber-500 text-amber-600 dark:text-amber-400'
               : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'
@@ -398,19 +483,32 @@ const Premium = () => {
         <button
           type="button"
           onClick={() => setActiveTab('enrollments')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 whitespace-nowrap transition flex items-center gap-2 ${
             activeTab === 'enrollments'
               ? 'border-amber-500 text-amber-600 dark:text-amber-400'
               : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'
           }`}
         >
-          <span>To&apos;lovlar va xaridlar ({enrollments.length})</span>
+          <span>Xaridlar va ruxsatlar ({enrollments.length})</span>
           {pendingCount > 0 && (
             <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-500 text-white">
               {pendingCount}
             </span>
           )}
         </button>
+        {IS_ADMIN_PANEL && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('transactions')}
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 whitespace-nowrap transition ${
+              activeTab === 'transactions'
+                ? 'border-amber-500 text-amber-600 dark:text-amber-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700'
+            }`}
+          >
+            Hisob to&apos;ldirishlari ({balanceTransactions.length})
+          </button>
+        )}
       </div>
 
       {activeTab === 'courses' ? (
@@ -466,31 +564,15 @@ const Premium = () => {
 
                   <div className="mt-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">To&apos;lov kartasi:</span>
-                      {course.effective_card_number ? (
-                        IS_ADMIN_PANEL ? (
-                          <span className="font-mono font-semibold text-gray-900 dark:text-white">
-                            {course.effective_card_number}
-                          </span>
-                        ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                            Admin kartasi ulangan
-                          </span>
-                        )
-                      ) : (
-                        <span className="text-rose-600 font-semibold">Bog&apos;lanmagan!</span>
-                      )}
+                      <span className="text-gray-500 dark:text-gray-400">To&apos;lov usuli:</span>
+                      <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                        O&apos;quvchi balansi orqali
+                      </span>
                     </div>
-                    {IS_ADMIN_PANEL && course.effective_card_holder && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-500 dark:text-gray-400">Karta egasi:</span>
-                        <span className="font-medium text-gray-800 dark:text-gray-200">{course.effective_card_holder}</span>
-                      </div>
-                    )}
                     <div className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-gray-400">Ochilish tartibi:</span>
-                      <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                        Admin tasdig&apos;i bilan
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        Sotib olganda darhol
                       </span>
                     </div>
                   </div>
@@ -526,6 +608,69 @@ const Premium = () => {
                 </div>
               </div>
             ))}
+          </div>
+        )
+      ) : activeTab === 'transactions' && IS_ADMIN_PANEL ? (
+        balanceTransactions.length === 0 ? (
+          <div className="bg-white dark:bg-gray-800 rounded-2xl p-10 text-center border border-gray-100 dark:border-gray-700">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Hali hisob to&apos;ldirish yoki balans amaliyotlari mavjud emas.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase bg-gray-50/70 dark:bg-gray-900/40">
+                  <th className="py-3 px-4">O&apos;quvchi</th>
+                  <th className="py-3 px-4">Amal turi</th>
+                  <th className="py-3 px-4">Summa</th>
+                  <th className="py-3 px-4">Qoldiq balans</th>
+                  <th className="py-3 px-4">Izoh / Kurs</th>
+                  <th className="py-3 px-4 text-right">Sana</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/70">
+                {balanceTransactions.map((tx) => {
+                  const isCredit = tx.amount_uzs >= 0;
+                  const typeMeta =
+                    tx.tx_type === 'admin_topup'
+                      ? { label: "Hisob to'ldirildi", cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' }
+                      : tx.tx_type === 'admin_deduct'
+                      ? { label: "Balansdan yechildi", cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' }
+                      : { label: 'Kurs xaridi', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' };
+                  return (
+                    <tr key={tx.id} className="hover:bg-gray-50/60 dark:hover:bg-gray-900/40">
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-gray-900 dark:text-white">{tx.student_name}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                          {tx.student_username ? `@${tx.student_username}` : `#${tx.student_id}`}
+                          {tx.branch_name ? ` • ${tx.branch_name}` : ''}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${typeMeta.cls}`}>
+                          {typeMeta.label}
+                        </span>
+                      </td>
+                      <td className={`py-3 px-4 font-bold whitespace-nowrap ${isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        {isCredit ? '+' : '-'}{formatPrice(Math.abs(tx.amount_uzs || 0))}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                        {formatPrice(tx.balance_after || 0)}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-gray-600 dark:text-gray-300 max-w-xs">
+                        {tx.block_title && <p className="font-semibold text-gray-800 dark:text-gray-200">{tx.block_title}</p>}
+                        {tx.note && <p className="text-gray-500 dark:text-gray-400">{tx.note}</p>}
+                      </td>
+                      <td className="py-3 px-4 text-right text-xs text-gray-400 whitespace-nowrap">
+                        {tx.created_at ? new Date(tx.created_at).toLocaleString('uz-UZ') : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )
       ) : enrollments.length === 0 ? (
@@ -670,10 +815,10 @@ const Premium = () => {
               <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-300 space-y-1">
                 <p className="font-semibold">
                   <i className="fa-solid fa-circle-info mr-1.5"></i>
-                  Yagona to&apos;lov kartasi qoidasi:
+                  Balans orqali xarid tizimi:
                 </p>
                 <p>
-                  To&apos;lovlar barcha kurslar uchun Super Admin biriktirgan yagona karta orqali qabul qilinadi va Admin to&apos;lov tushganini tasdiqlaganidan so&apos;ng kurs ochiladi.
+                  O&apos;quvchi Admin bilan bog&apos;lanib to&apos;lov qiladi, Admin esa o&apos;quvchining hisobiga mablag&apos; qo&apos;shadi. O&apos;quvchi balansidan kursni sotib olishi bilan kurs Mavzular bazasiga avtomatik qo&apos;shiladi.
                 </p>
               </div>
 
@@ -781,6 +926,141 @@ const Premium = () => {
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition disabled:opacity-60"
                 >
                   {savingGrant ? 'Ochilmoqda...' : 'Kursni ochish'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Student Balance Top-up Modal */}
+      {IS_ADMIN_PANEL && isBalanceModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 border border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <i className="fa-solid fa-wallet text-emerald-500"></i>
+                <span>O&apos;quvchi hisobini to&apos;ldirish</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsBalanceModalOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <i className="fa-solid fa-xmark text-lg"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveStudentBalance} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  O&apos;quvchi *
+                </label>
+                <select
+                  value={balanceForm.student_id}
+                  onChange={(e) => setBalanceForm((prev) => ({ ...prev, student_id: e.target.value }))}
+                  required
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="">O&apos;quvchini tanlang</option>
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name} (@{st.username}) — Balans: {formatPrice(st.balance_uzs)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setBalanceForm((prev) => ({ ...prev, action: 'topup' }))}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    balanceForm.action === 'topup'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <i className="fa-solid fa-plus mr-1.5"></i>
+                  Pul qo&apos;shish
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBalanceForm((prev) => ({ ...prev, action: 'deduct' }))}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    balanceForm.action === 'deduct'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <i className="fa-solid fa-minus mr-1.5"></i>
+                  Ayirish
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Summa (so&apos;m) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100000000}
+                  value={balanceForm.amount_uzs}
+                  onChange={(e) => setBalanceForm((prev) => ({ ...prev, amount_uzs: e.target.value }))}
+                  placeholder="Masalan: 150000"
+                  required
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[50000, 100000, 150000, 250000, 500000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBalanceForm((prev) => ({ ...prev, amount_uzs: String(preset) }))}
+                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-[11px] font-semibold transition"
+                    >
+                      +{preset.toLocaleString('ru-RU')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Izoh (ixtiyoriy)
+                </label>
+                <input
+                  type="text"
+                  value={balanceForm.note}
+                  onChange={(e) => setBalanceForm((prev) => ({ ...prev, note: e.target.value }))}
+                  placeholder="Masalan: Naqd / karta orqali to'lov"
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-gray-100 dark:border-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setIsBalanceModalOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl text-sm font-medium"
+                >
+                  Bekor qilish
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBalance}
+                  className={`px-5 py-2 text-white rounded-xl text-sm font-bold shadow-sm transition disabled:opacity-60 ${
+                    balanceForm.action === 'topup'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
+                >
+                  {savingBalance
+                    ? 'Saqlanmoqda...'
+                    : balanceForm.action === 'topup'
+                    ? "Hisobga qo'shish"
+                    : 'Balansdan ayirish'}
                 </button>
               </div>
             </form>

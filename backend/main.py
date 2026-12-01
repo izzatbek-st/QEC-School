@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request, Response
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request, Response, Body
 from fastapi.responses import RedirectResponse, FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
@@ -774,6 +774,8 @@ def ensure_quiz_attempts_columns():
                     tbl_cols = [row[1] for row in cursor.fetchall()]
                     if tbl_cols and "branch_id" not in tbl_cols:
                         cursor.execute(f"ALTER TABLE {tbl_name} ADD COLUMN branch_id INTEGER")
+                    if tbl_name == "students" and tbl_cols and "balance_uzs" not in tbl_cols:
+                        cursor.execute("ALTER TABLE students ADD COLUMN balance_uzs INTEGER NOT NULL DEFAULT 0")
 
                 cursor.execute("PRAGMA table_info(settings)")
                 st_cols = [row[1] for row in cursor.fetchall()]
@@ -782,6 +784,8 @@ def ensure_quiz_attempts_columns():
                         cursor.execute("ALTER TABLE settings ADD COLUMN default_card_number TEXT")
                     if "default_card_holder" not in st_cols:
                         cursor.execute("ALTER TABLE settings ADD COLUMN default_card_holder TEXT")
+                    if "admin_contact" not in st_cols:
+                        cursor.execute("ALTER TABLE settings ADD COLUMN admin_contact TEXT")
 
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
@@ -813,9 +817,11 @@ def ensure_quiz_attempts_columns():
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
                 conn.execute(text("ALTER TABLE groups ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
                 conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
+                conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS balance_uzs INTEGER NOT NULL DEFAULT 0"))
                 conn.execute(text("ALTER TABLE teachers ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_number VARCHAR"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_holder VARCHAR"))
+                conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS admin_contact VARCHAR"))
                 conn.execute(text("""
                     CREATE TABLE IF NOT EXISTS lesson_completions (
                         id SERIAL PRIMARY KEY,
@@ -1331,6 +1337,7 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
                 "role": "student",
                 "id": student.id,
                 "name": student.name,
+                "balance_uzs": student.balance_uzs or 0,
                 "branch_id": student.branch_id,
                 "branch_name": student.branch.name if student.branch else DEFAULT_BRANCH_NAME,
                 "access_token": create_access_token("student", student.id),
@@ -1433,6 +1440,7 @@ def _teacher_settings_payload(
         "theme": db_settings.theme,
         "default_card_number": db_settings.default_card_number,
         "default_card_holder": db_settings.default_card_holder,
+        "admin_contact": db_settings.admin_contact,
     }
 
 
@@ -1479,6 +1487,8 @@ def update_settings(
             db_settings.default_card_number = _normalize_card_number(settings.default_card_number)
         if settings.default_card_holder is not None:
             db_settings.default_card_holder = settings.default_card_holder.strip() or None
+        if settings.admin_contact is not None:
+            db_settings.admin_contact = settings.admin_contact.strip() or None
 
     primary = (
         teacher
@@ -1760,6 +1770,9 @@ def delete_block(
         db.query(models.QuizAttempt).filter(models.QuizAttempt.topic_id.in_(topic_ids)).delete(synchronize_session=False)
         db.query(models.LessonCompletion).filter(models.LessonCompletion.topic_id.in_(topic_ids)).delete(synchronize_session=False)
         db.query(models.Topic).filter(models.Topic.id.in_(topic_ids)).delete(synchronize_session=False)
+    db.query(models.BalanceTransaction).filter(models.BalanceTransaction.block_id == block_id).update(
+        {"block_id": None}, synchronize_session=False
+    )
     db.query(models.CourseEnrollment).filter(models.CourseEnrollment.block_id == block_id).delete(synchronize_session=False)
     db.delete(db_block)
     db.commit()
@@ -1834,6 +1847,7 @@ def delete_group(
         db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.CourseEnrollment).filter(models.CourseEnrollment.student_id.in_(student_ids)).delete(synchronize_session=False)
+        db.query(models.BalanceTransaction).filter(models.BalanceTransaction.student_id.in_(student_ids)).delete(synchronize_session=False)
         db.query(models.Student).filter(models.Student.id.in_(student_ids)).delete(synchronize_session=False)
     db.delete(db_group)
     db.commit()
@@ -1860,6 +1874,7 @@ def get_all_students(
             "username": s.username,
             "color": s.color,
             "score": s.score,
+            "balance_uzs": s.balance_uzs or 0,
             "group_id": s.group_id,
             "group_name": s.group.name if s.group else "Guruhsiz",
             "branch_id": s.branch_id,
@@ -1893,6 +1908,7 @@ def create_student_global(
         "username": db_student.username,
         "color": db_student.color,
         "score": db_student.score,
+        "balance_uzs": db_student.balance_uzs or 0,
         "group_id": db_student.group_id,
         "group_name": group.name,
         "branch_id": db_student.branch_id,
@@ -1965,6 +1981,7 @@ def update_student_credentials(
         "username": db_student.username,
         "color": db_student.color,
         "score": db_student.score,
+        "balance_uzs": db_student.balance_uzs or 0,
         "group_id": db_student.group_id,
         "group_name": db_student.group.name if db_student.group else "Guruhsiz",
         "branch_id": db_student.branch_id,
@@ -1985,6 +2002,7 @@ def delete_student(
     db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id == student_id).delete()
     db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id == student_id).delete()
     db.query(models.CourseEnrollment).filter(models.CourseEnrollment.student_id == student_id).delete()
+    db.query(models.BalanceTransaction).filter(models.BalanceTransaction.student_id == student_id).delete()
     db.delete(db_student)
     db.commit()
     return {"message": "Student deleted successfully"}
@@ -2068,6 +2086,7 @@ def get_student_dashboard(
             "initials": student.initials,
             "color": student.color,
             "score": student.score,
+            "balance_uzs": student.balance_uzs or 0,
             "group_id": student.group_id,
             "group_name": group.name if group else "Noma'lum",
             "branch_id": student.branch_id,
@@ -2894,6 +2913,7 @@ def get_admin_overview(
             "completions": comp_q.count(),
             "attempts": att_q.count(),
             "total_score": sum((s.score or 0) for s in students),
+            "total_student_balance": sum((s.balance_uzs or 0) for s in students),
             "premium_courses": block_q.filter(models.Block.access_mode == "premium").count(),
             "active_enrollments": enr_q.filter(models.CourseEnrollment.status == "active").count(),
             "pending_enrollments": enr_q.filter(models.CourseEnrollment.status == "pending").count(),
@@ -3356,6 +3376,100 @@ def _serialize_enrollment(e: models.CourseEnrollment, include_student: bool = Tr
     return payload
 
 
+def _serialize_balance_tx(tx: models.BalanceTransaction) -> dict:
+    student = tx.student
+    block = tx.block
+    return {
+        "id": tx.id,
+        "student_id": tx.student_id,
+        "student_name": student.name if student else "O'chirilgan o'quvchi",
+        "student_username": student.username if student else "",
+        "branch_id": student.branch_id if student else None,
+        "branch_name": (student.branch.name if student.branch else DEFAULT_BRANCH_NAME) if student else None,
+        "amount_uzs": tx.amount_uzs,
+        "balance_after": tx.balance_after,
+        "tx_type": tx.tx_type,
+        "block_id": tx.block_id,
+        "block_title": block.title if block else None,
+        "note": tx.note or "",
+        "created_at": tx.created_at.isoformat() if tx.created_at else None,
+    }
+
+
+@app.post("/api/admin/students/{student_id}/balance", dependencies=[Depends(require_admin)])
+def admin_update_student_balance(
+    student_id: int,
+    payload: schemas.AdminBalanceUpdate,
+    db: Session = Depends(get_db),
+):
+    student = db.query(models.Student).filter(models.Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+
+    current_balance = student.balance_uzs or 0
+    if payload.action == "deduct":
+        if current_balance < payload.amount_uzs:
+            raise HTTPException(
+                status_code=400,
+                detail=f"O'quvchi hisobida yetarli mablag' yo'q (Joriy balans: {current_balance:,} so'm)",
+            )
+        delta = -payload.amount_uzs
+        tx_type = "admin_deduct"
+        default_note = "Admin tomonidan balansdan yechib olindi"
+    else:
+        delta = payload.amount_uzs
+        tx_type = "admin_topup"
+        default_note = "Admin tomonidan hisob to'ldirildi"
+
+    clean_note = (payload.note or "").strip()[:300] or default_note
+    new_balance = current_balance + delta
+    student.balance_uzs = new_balance
+    tx = models.BalanceTransaction(
+        student_id=student.id,
+        amount_uzs=delta,
+        balance_after=new_balance,
+        tx_type=tx_type,
+        note=clean_note,
+        created_at=datetime.utcnow(),
+    )
+    db.add(tx)
+    db.commit()
+    db.refresh(student)
+    db.refresh(tx)
+
+    return {
+        "message": (
+            f"«{student.name}» hisobiga +{payload.amount_uzs:,} so'm qo'shildi. Yangi balans: {new_balance:,} so'm"
+            if delta > 0
+            else f"«{student.name}» hisobidan {payload.amount_uzs:,} so'm ayirildi. Yangi balans: {new_balance:,} so'm"
+        ),
+        "student_id": student.id,
+        "student_name": student.name,
+        "balance_uzs": new_balance,
+        "transaction": _serialize_balance_tx(tx),
+    }
+
+
+@app.get("/api/admin/balance-transactions")
+def admin_list_balance_transactions(
+    request: Request,
+    student_id: Optional[int] = None,
+    branch_id: Optional[int] = None,
+    admin: dict = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(admin, db, request, branch_id)
+    q = db.query(models.BalanceTransaction).join(
+        models.Student, models.BalanceTransaction.student_id == models.Student.id
+    )
+    if effective_branch_id is not None:
+        q = q.filter(models.Student.branch_id == effective_branch_id)
+    if student_id is not None:
+        q = q.filter(models.BalanceTransaction.student_id == student_id)
+    txs = q.order_by(models.BalanceTransaction.id.desc()).limit(200).all()
+    return [_serialize_balance_tx(tx) for tx in txs]
+
+
 @app.get("/api/student/premium/courses")
 def get_student_premium_courses(
     db: Session = Depends(get_db),
@@ -3385,6 +3499,7 @@ def get_student_premium_courses(
         .all()
     )
     enrollments_by_block = {e.block_id: e for e in enrollments}
+    student_balance = student.balance_uzs or 0
 
     courses_payload = []
     for block in premium_blocks:
@@ -3393,6 +3508,7 @@ def get_student_premium_courses(
         in_group = block.id in group_block_ids
         is_unlocked = in_group or (enr is not None and enr.status == "active")
         unlocked_via = "group" if in_group else ("purchase" if (enr and enr.status == "active") else None)
+        price = block.price_uzs or 0
         courses_payload.append({
             "id": block.id,
             "title": block.title,
@@ -3401,7 +3517,9 @@ def get_student_premium_courses(
             "topics": len(block.topics_list) if block.topics_list is not None else (block.topics or 0),
             "badge": block.badge,
             "badge_class": block.badge_class,
-            "price_uzs": block.price_uzs or 0,
+            "price_uzs": price,
+            "can_afford": student_balance >= price,
+            "missing_uzs": max(0, price - student_balance),
             "auto_unlock": False,
             "payment_card_number": card_num,
             "payment_card_holder": card_holder,
@@ -3412,17 +3530,30 @@ def get_student_premium_courses(
             "enrollment_note": enr.note if enr else None,
         })
 
+    student_txs = (
+        db.query(models.BalanceTransaction)
+        .filter(models.BalanceTransaction.student_id == student.id)
+        .order_by(models.BalanceTransaction.id.desc())
+        .limit(30)
+        .all()
+    )
+
     return {
+        "student_balance_uzs": student_balance,
+        "student_username": student.username,
+        "student_name": student.name,
+        "admin_contact": (settings.admin_contact or "") if settings else "",
         "default_card_number": (settings.default_card_number or "") if settings else "",
         "default_card_holder": (settings.default_card_holder or "") if settings else "",
         "courses": courses_payload,
+        "transactions": [_serialize_balance_tx(tx) for tx in student_txs],
     }
 
 
 @app.post("/api/student/premium/purchase/{block_id}")
 def purchase_premium_course(
     block_id: int,
-    payload: schemas.PremiumCheckoutRequest,
+    payload: Optional[schemas.PremiumCheckoutRequest] = Body(default=None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
@@ -3438,7 +3569,8 @@ def purchase_premium_course(
         raise HTTPException(status_code=404, detail="Kurs topilmadi")
     if block.branch_id != caller_branch_id:
         raise HTTPException(status_code=403, detail="Boshqa filial kursini sotib olish taqiqlangan")
-    if block.access_mode != "premium" or (block.price_uzs or 0) <= 0:
+    price = block.price_uzs or 0
+    if block.access_mode != "premium" or price <= 0:
         raise HTTPException(status_code=400, detail="Ushbu blok pulli premium kurs emas")
     if student.group and block in student.group.blocks:
         raise HTTPException(status_code=400, detail="Bu kurs sizning guruhingizga bepul ochilgan")
@@ -3454,49 +3586,66 @@ def purchase_premium_course(
     if existing and existing.status == "active":
         raise HTTPException(status_code=400, detail="Siz bu kursni allaqachon sotib olgansiz")
 
-    settings = db.query(models.Settings).first()
-    card_num, _card_holder = _resolve_block_payment_card(block, settings)
-    if not card_num:
+    current_balance = student.balance_uzs or 0
+    if current_balance < price:
+        missing = price - current_balance
         raise HTTPException(
             status_code=400,
-            detail="Ushbu kursga hali admin tomonidan to'lov kartasi biriktirilmagan. Admin yoki o'qituvchiga murojaat qiling.",
+            detail=(
+                f"Hisobingizda yetarli mablag' yo'q. Kurs narxi: {price:,} so'm, "
+                f"balansingiz: {current_balance:,} so'm (yana {missing:,} so'm kerak). "
+                "Admin bilan bog'lanib hisobingizni to'ldiring."
+            ),
         )
 
-    last4_digits = re.sub(r"\D", "", payload.payer_card_last4 or "")[-4:]
-    clean_receipt = sanitize_stored_media_url(payload.receipt_url) if payload.receipt_url else None
-    if len(last4_digits) < 4 and not clean_receipt:
+    # Atomic conditional balance deduction
+    updated_rows = (
+        db.query(models.Student)
+        .filter(
+            models.Student.id == student.id,
+            models.Student.balance_uzs >= price,
+        )
+        .update(
+            {"balance_uzs": models.Student.balance_uzs - price},
+            synchronize_session=False,
+        )
+    )
+    if updated_rows == 0:
+        db.rollback()
         raise HTTPException(
             status_code=400,
-            detail="To'lov chekini yuklang yoki o'tkazma qilgan kartangiz oxirgi 4 raqamini kiriting",
+            detail="Hisobingizda yetarli mablag' yo'q. Admin bilan bog'lanib hisobingizni to'ldiring.",
         )
+    db.refresh(student)
+    new_balance = student.balance_uzs or 0
 
-    clean_payer_name = (payload.payer_name or "").strip()[:120] or student.name
-    clean_note = (payload.note or "").strip()[:300] or None
     now = datetime.utcnow()
-    # Real bank card debit gateway is not connected; always wait for Admin confirmation
-    new_status = "pending"
+    clean_note = ((payload.note if payload else None) or "").strip()[:300] or "Hisob balansidan sotib olindi"
+
+    tx = models.BalanceTransaction(
+        student_id=student.id,
+        amount_uzs=-price,
+        balance_after=new_balance,
+        tx_type="course_purchase",
+        block_id=block.id,
+        note=f"«{block.title}» kursi sotib olindi",
+        created_at=now,
+    )
+    db.add(tx)
 
     if existing:
-        existing.price_paid = block.price_uzs or 0
-        existing.target_card_number = card_num
-        existing.payer_card_last4 = last4_digits or None
-        existing.payer_name = clean_payer_name
-        existing.receipt_url = clean_receipt
+        existing.price_paid = price
         existing.note = clean_note
-        existing.status = new_status
+        existing.status = "active"
         existing.updated_at = now
         enrollment = existing
     else:
         enrollment = models.CourseEnrollment(
             student_id=student.id,
             block_id=block.id,
-            price_paid=block.price_uzs or 0,
-            target_card_number=card_num,
-            payer_card_last4=last4_digits or None,
-            payer_name=clean_payer_name,
-            receipt_url=clean_receipt,
+            price_paid=price,
             note=clean_note,
-            status=new_status,
+            status="active",
             created_at=now,
             updated_at=now,
         )
@@ -3505,12 +3654,10 @@ def purchase_premium_course(
     db.commit()
     db.refresh(enrollment)
     return {
-        "message": (
-            f"«{block.title}» uchun to'lov so'rovingiz yuborildi. "
-            "Admin to'lov tushganini tasdiqlashi bilan kurs avtomatik Mavzular bazangizga qo'shiladi."
-        ),
-        "unlocked": False,
-        "status": new_status,
+        "message": f"«{block.title}» kursi hisobingizdan sotib olindi va Mavzular bazasiga avtomatik qo'shildi!",
+        "unlocked": True,
+        "status": "active",
+        "balance_uzs": new_balance,
         "enrollment": _serialize_enrollment(enrollment, include_student=True),
     }
 
@@ -3572,16 +3719,29 @@ def get_teacher_premium_overview(
         })
 
     students = stu_q.order_by(models.Student.name.asc()).all()
+    tx_list = []
+    if current_user.get("role") == "admin":
+        tx_q = db.query(models.BalanceTransaction).join(
+            models.Student, models.BalanceTransaction.student_id == models.Student.id
+        )
+        if effective_branch_id is not None:
+            tx_q = tx_q.filter(models.Student.branch_id == effective_branch_id)
+        tx_list = [_serialize_balance_tx(tx) for tx in tx_q.order_by(models.BalanceTransaction.id.desc()).limit(100).all()]
+
     return {
         "default_card_number": (settings.default_card_number or "") if settings else "",
         "default_card_holder": (settings.default_card_holder or "") if settings else "",
+        "admin_contact": (settings.admin_contact or "") if settings else "",
+        "total_student_balance": sum((s.balance_uzs or 0) for s in students),
         "courses": courses,
         "enrollments": [_serialize_enrollment(e, include_student=True) for e in enrollments],
+        "balance_transactions": tx_list,
         "students": [
             {
                 "id": s.id,
                 "name": s.name,
                 "username": s.username,
+                "balance_uzs": s.balance_uzs or 0,
                 "group_name": s.group.name if s.group else "Guruhsiz",
                 "branch_id": s.branch_id,
                 "branch_name": s.branch.name if s.branch else DEFAULT_BRANCH_NAME,
@@ -3602,12 +3762,15 @@ def update_premium_default_card(
         raise HTTPException(status_code=404, detail="Settings topilmadi")
     settings.default_card_number = _normalize_card_number(payload.default_card_number)
     settings.default_card_holder = (payload.default_card_holder or "").strip() or None
+    if payload.admin_contact is not None:
+        settings.admin_contact = payload.admin_contact.strip() or None
     db.commit()
     db.refresh(settings)
     return {
-        "message": "Yagona to'lov kartasi saqlandi",
+        "message": "To'lov va aloqa ma'lumotlari saqlandi",
         "default_card_number": settings.default_card_number or "",
         "default_card_holder": settings.default_card_holder or "",
+        "admin_contact": settings.admin_contact or "",
     }
 
 
