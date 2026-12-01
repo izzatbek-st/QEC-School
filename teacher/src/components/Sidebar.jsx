@@ -155,8 +155,8 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
             target="_blank"
             rel="noopener noreferrer"
             className={`w-full flex items-center space-x-3 py-2.5 px-4 rounded-xl font-medium transition duration-150 ${IS_ADMIN_PANEL
-                ? 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                : 'text-indigo-200 hover:bg-indigo-800/50 hover:text-white border-t border-indigo-800/50 mt-2 py-3'
+              ? 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              : 'text-indigo-200 hover:bg-indigo-800/50 hover:text-white border-t border-indigo-800/50 mt-2 py-3'
               }`}
             title="O'quvchi panelini yangi oynada ochish"
           >
