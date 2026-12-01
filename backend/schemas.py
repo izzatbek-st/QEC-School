@@ -111,7 +111,7 @@ class BlockBase(BaseModel):
     price_uzs: Optional[int] = Field(default=0, ge=0, le=100_000_000)
     payment_card_number: Optional[str] = Field(default=None, max_length=60)
     payment_card_holder: Optional[str] = Field(default=None, max_length=120)
-    auto_unlock: Optional[bool] = True
+    auto_unlock: Optional[bool] = False
 
 class TopicBase(BaseModel):
     title: str
@@ -168,7 +168,7 @@ class Block(BlockBase):
 
 # --- Premium Courses ---
 class PremiumCheckoutRequest(BaseModel):
-    payment_method: str = Field(default="card_form", pattern="^(card_transfer|card_form)$")
+    payment_method: str = Field(default="card_transfer", pattern="^(card_transfer|card_form)$")
     payer_card_last4: Optional[str] = Field(default=None, max_length=8)
     payer_name: Optional[str] = Field(default=None, max_length=120)
     receipt_url: Optional[str] = Field(default=None, max_length=500)

@@ -29,9 +29,6 @@ const Database = () => {
     badge: '',
     access_mode: 'groups',
     price_uzs: '',
-    payment_card_number: '',
-    payment_card_holder: '',
-    auto_unlock: true,
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -90,9 +87,6 @@ const Database = () => {
       badge: '',
       access_mode: 'groups',
       price_uzs: '',
-      payment_card_number: '',
-      payment_card_holder: '',
-      auto_unlock: true,
     });
     setSelectedBadgeClass(BADGE_THEMES[0].class);
     setSelectedGroupIds([]);
@@ -109,9 +103,6 @@ const Database = () => {
       badge: block.badge || block.category || '',
       access_mode: block.access_mode || 'groups',
       price_uzs: block.price_uzs ? String(block.price_uzs) : '',
-      payment_card_number: block.payment_card_number || '',
-      payment_card_holder: block.payment_card_holder || '',
-      auto_unlock: block.auto_unlock !== false,
     });
     setSelectedBadgeClass(block.badge_class || BADGE_THEMES[0].class);
     setSelectedGroupIds((block.groups || []).map(g => g.id));
@@ -160,9 +151,6 @@ const Database = () => {
       topics: editingBlock ? editingBlock.topics : 0,
       access_mode: formData.access_mode,
       price_uzs: parsedPrice,
-      payment_card_number: formData.access_mode === 'premium' ? (formData.payment_card_number.trim() || null) : null,
-      payment_card_holder: formData.access_mode === 'premium' ? (formData.payment_card_holder.trim() || null) : null,
-      auto_unlock: Boolean(formData.auto_unlock),
     };
 
     try {
@@ -522,41 +510,10 @@ const Database = () => {
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Karta raqami (ixtiyoriy)
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.payment_card_number}
-                        onChange={(e) => setFormData({ ...formData, payment_card_number: e.target.value })}
-                        placeholder="8600 ... (yoki asosiy karta)"
-                        className="w-full px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Karta egasi (ixtiyoriy)
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.payment_card_holder}
-                        onChange={(e) => setFormData({ ...formData, payment_card_holder: e.target.value })}
-                        placeholder="F.I.SH"
-                        className="w-full px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(formData.auto_unlock)}
-                      onChange={(e) => setFormData({ ...formData, auto_unlock: e.target.checked })}
-                      className="rounded text-amber-500 focus:ring-amber-500 w-4 h-4"
-                    />
-                    <span>Sotib olganda darhol o&apos;quvchining Mavzular bazasiga avtomatik qo&apos;shilsin</span>
-                  </label>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+                    <i className="fa-solid fa-circle-info mr-1"></i>
+                    To&apos;lovlar Super Admin biriktirgan yagona karta orqali qabul qilinadi. Admin to&apos;lov tushganini tasdiqlaganidan so&apos;ng kurs o&apos;quvchining Mavzular bazasiga avtomatik qo&apos;shiladi.
+                  </p>
                 </div>
               )}
 

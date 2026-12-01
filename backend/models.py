@@ -36,7 +36,7 @@ class Block(Base):
     price_uzs = Column(Integer, nullable=False, default=0)
     payment_card_number = Column(String, nullable=True)
     payment_card_holder = Column(String, nullable=True)
-    auto_unlock = Column(Boolean, nullable=False, default=True)
+    auto_unlock = Column(Boolean, nullable=False, default=False)
     
     topics_list = relationship("Topic", back_populates="block", cascade="all, delete-orphan")
     groups = relationship("Group", secondary=block_group_association, back_populates="blocks")

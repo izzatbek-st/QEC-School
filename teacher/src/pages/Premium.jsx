@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { API_URL, apiFetch } from '../api';
+import { API_URL, ADMIN_API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
 
 const formatPrice = (amount) => `${Number(amount || 0).toLocaleString('ru-RU')} so'm`;
 
@@ -29,13 +30,10 @@ const Premium = () => {
   const [savingCard, setSavingCard] = useState(false);
   const [cardFeedback, setCardFeedback] = useState('');
 
-  // Per-course card/price modal
+  // Per-course price modal
   const [editingCourse, setEditingCourse] = useState(null);
   const [courseForm, setCourseForm] = useState({
     price_uzs: '',
-    payment_card_number: '',
-    payment_card_holder: '',
-    auto_unlock: true,
   });
   const [savingCourse, setSavingCourse] = useState(false);
 
@@ -89,18 +87,18 @@ const Premium = () => {
 
   const handleSaveDefaultCard = async (e) => {
     e.preventDefault();
-    if (savingCard) return;
+    if (!IS_ADMIN_PANEL || savingCard) return;
     setSavingCard(true);
     setCardFeedback('');
     try {
-      const res = await apiFetch(`${API_URL}/premium/card-config`, {
+      const res = await apiFetch(`${ADMIN_API_URL}/premium/card-config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cardConfig),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Saqlashda xatolik');
-      setCardFeedback(data.message || 'Asosiy karta saqlandi');
+      setCardFeedback(data.message || 'Yagona to\'lov kartasi saqlandi');
       await reloadOverview();
     } catch (err) {
       alert(err.message || 'Xatolik yuz berdi');
@@ -113,9 +111,6 @@ const Premium = () => {
     setEditingCourse(course);
     setCourseForm({
       price_uzs: String(course.price_uzs || ''),
-      payment_card_number: course.payment_card_number || '',
-      payment_card_holder: course.payment_card_holder || '',
-      auto_unlock: course.auto_unlock !== false,
     });
   };
 
@@ -136,9 +131,6 @@ const Premium = () => {
         body: JSON.stringify({
           access_mode: 'premium',
           price_uzs: price,
-          payment_card_number: courseForm.payment_card_number.trim() || null,
-          payment_card_holder: courseForm.payment_card_holder.trim() || null,
-          auto_unlock: courseForm.auto_unlock,
         }),
       });
       const data = await res.json();
@@ -153,8 +145,9 @@ const Premium = () => {
   };
 
   const handleUpdateEnrollmentStatus = async (id, nextStatus) => {
+    if (!IS_ADMIN_PANEL) return;
     try {
-      const res = await apiFetch(`${API_URL}/premium/enrollments/${id}`, {
+      const res = await apiFetch(`${ADMIN_API_URL}/premium/enrollments/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
@@ -169,9 +162,10 @@ const Premium = () => {
   };
 
   const handleDeleteEnrollment = async (id) => {
+    if (!IS_ADMIN_PANEL) return;
     if (!window.confirm("Ushbu o'quvchidan kurs ruxsatini butunlay olib tashlamoqchimisiz?")) return;
     try {
-      const res = await apiFetch(`${API_URL}/premium/enrollments/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${ADMIN_API_URL}/premium/enrollments/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "O'chirishda xatolik");
       setEnrollments((prev) => prev.filter((e) => e.id !== id));
@@ -183,10 +177,10 @@ const Premium = () => {
 
   const handleManualGrant = async (e) => {
     e.preventDefault();
-    if (savingGrant || !grantForm.student_id || !grantForm.block_id) return;
+    if (!IS_ADMIN_PANEL || savingGrant || !grantForm.student_id || !grantForm.block_id) return;
     setSavingGrant(true);
     try {
-      const res = await apiFetch(`${API_URL}/premium/enrollments`, {
+      const res = await apiFetch(`${ADMIN_API_URL}/premium/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -242,7 +236,7 @@ const Premium = () => {
             <i className="fa-solid fa-plus"></i>
             <span>Bazadan blok qo&apos;shish</span>
           </Link>
-          {courses.length > 0 && (
+          {IS_ADMIN_PANEL && courses.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -302,63 +296,91 @@ const Premium = () => {
         </div>
       </div>
 
-      {/* Default Payment Card Configuration */}
-      <form
-        onSubmit={handleSaveDefaultCard}
-        className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <i className="fa-regular fa-credit-card text-indigo-500"></i>
-              <span>Asosiy to&apos;lov kartasi (Umumiy)</span>
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Agar biror premium kursga alohida karta kiritilmasa, o&apos;quvchilar to&apos;lov oynasida shu karta ko&apos;rsatiladi.
-            </p>
+      {/* Default Payment Card Configuration (Admin only) / Read-only Status (Teacher) */}
+      {IS_ADMIN_PANEL ? (
+        <form
+          onSubmit={handleSaveDefaultCard}
+          className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <i className="fa-regular fa-credit-card text-indigo-500"></i>
+                <span>Yagona to&apos;lov kartasi (Barcha kurslar uchun)</span>
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Admin bitta karta biriktiradi va ushbu karta barcha pulli kurslar uchun umumiy amal qiladi. O&apos;qituvchilar karta raqamini o&apos;zgartira olmaydi.
+              </p>
+            </div>
+            {cardFeedback && (
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-lg">
+                <i className="fa-solid fa-check mr-1"></i>
+                {cardFeedback}
+              </span>
+            )}
           </div>
-          {cardFeedback && (
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-lg">
-              <i className="fa-solid fa-check mr-1"></i>
-              {cardFeedback}
-            </span>
-          )}
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
-              Karta raqami (Uzcard / Humo)
-            </label>
-            <input
-              type="text"
-              value={cardConfig.default_card_number}
-              onChange={(e) => setCardConfig((prev) => ({ ...prev, default_card_number: e.target.value }))}
-              placeholder="8600 0000 0000 0000"
-              className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                Karta raqami (Uzcard / Humo)
+              </label>
+              <input
+                type="text"
+                value={cardConfig.default_card_number}
+                onChange={(e) => setCardConfig((prev) => ({ ...prev, default_card_number: e.target.value }))}
+                placeholder="8600 0000 0000 0000"
+                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                Karta egasi (F.I.SH)
+              </label>
+              <input
+                type="text"
+                value={cardConfig.default_card_holder}
+                onChange={(e) => setCardConfig((prev) => ({ ...prev, default_card_holder: e.target.value }))}
+                placeholder="IZZATBEK BOYMIRZAYEV"
+                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingCard}
+              className="px-5 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm transition disabled:opacity-60"
+            >
+              {savingCard ? 'Saqlanmoqda...' : 'Kartani saqlash'}
+            </button>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
-              Karta egasi (F.I.SH)
-            </label>
-            <input
-              type="text"
-              value={cardConfig.default_card_holder}
-              onChange={(e) => setCardConfig((prev) => ({ ...prev, default_card_holder: e.target.value }))}
-              placeholder="IZZATBEK BOYMIRZAYEV"
-              className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+        </form>
+      ) : (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <i className="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                Yagona to&apos;lov kartasi faqat Super Admin tomonidan boshqariladi
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Siz yaratgan barcha pulli kurslar uchun to&apos;lovlar Admin biriktirgan yagona kartaga qabul qilinadi va Admin tasdig&apos;i bilan ochiladi.
+              </p>
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={savingCard}
-            className="px-5 py-2.5 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm transition disabled:opacity-60"
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 self-start sm:self-center ${
+              cardConfig.default_card_number
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+            }`}
           >
-            {savingCard ? 'Saqlanmoqda...' : 'Kartani saqlash'}
-          </button>
+            <i className={`fa-solid ${cardConfig.default_card_number ? 'fa-circle-check' : 'fa-clock'}`}></i>
+            {cardConfig.default_card_number ? 'Admin kartasi ulangan' : 'Admin kartasi kutilmoqda'}
+          </span>
         </div>
-      </form>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700">
@@ -436,16 +458,22 @@ const Premium = () => {
 
                   <div className="mt-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">Bog&apos;langan karta:</span>
+                      <span className="text-gray-500 dark:text-gray-400">To&apos;lov kartasi:</span>
                       {course.effective_card_number ? (
-                        <span className="font-mono font-semibold text-gray-900 dark:text-white">
-                          {course.effective_card_number}
-                        </span>
+                        IS_ADMIN_PANEL ? (
+                          <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                            {course.effective_card_number}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                            Admin kartasi ulangan
+                          </span>
+                        )
                       ) : (
                         <span className="text-rose-600 font-semibold">Bog&apos;lanmagan!</span>
                       )}
                     </div>
-                    {course.effective_card_holder && (
+                    {IS_ADMIN_PANEL && course.effective_card_holder && (
                       <div className="flex items-center justify-between">
                         <span className="text-gray-500 dark:text-gray-400">Karta egasi:</span>
                         <span className="font-medium text-gray-800 dark:text-gray-200">{course.effective_card_holder}</span>
@@ -454,7 +482,7 @@ const Premium = () => {
                     <div className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-gray-400">Ochilish tartibi:</span>
                       <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                        {course.auto_unlock ? 'Darhol avtomatik' : "Admin tasdig'i bilan"}
+                        Admin tasdig&apos;i bilan
                       </span>
                     </div>
                   </div>
@@ -477,8 +505,8 @@ const Premium = () => {
                       onClick={() => openCourseModal(course)}
                       className="flex-1 py-2 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 text-xs font-semibold transition"
                     >
-                      <i className="fa-regular fa-credit-card mr-1.5"></i>
-                      Karta &amp; narx
+                      <i className="fa-solid fa-tag mr-1.5"></i>
+                      Narxni o&apos;zgartirish
                     </button>
                     <Link
                       to={`/database/blocks/${course.id}`}
@@ -551,32 +579,38 @@ const Premium = () => {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                      {enr.status !== 'active' && (
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateEnrollmentStatus(enr.id, 'active')}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
-                        >
-                          Ochish
-                        </button>
+                      {IS_ADMIN_PANEL ? (
+                        <>
+                          {enr.status !== 'active' && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateEnrollmentStatus(enr.id, 'active')}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                            >
+                              Ochish
+                            </button>
+                          )}
+                          {enr.status !== 'rejected' && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateEnrollmentStatus(enr.id, 'rejected')}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-200 transition"
+                            >
+                              To&apos;xtatish
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEnrollment(enr.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-100 transition"
+                            title="O'chirish"
+                          >
+                            <i className="fa-solid fa-trash-can"></i>
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic">Admin tasdig&apos;i</span>
                       )}
-                      {enr.status !== 'rejected' && (
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateEnrollmentStatus(enr.id, 'rejected')}
-                          className="px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-200 transition"
-                        >
-                          To&apos;xtatish
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteEnrollment(enr.id)}
-                        className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-100 transition"
-                        title="O'chirish"
-                      >
-                        <i className="fa-solid fa-trash-can"></i>
-                      </button>
                     </td>
                   </tr>
                 );
@@ -586,13 +620,13 @@ const Premium = () => {
         </div>
       )}
 
-      {/* Course Card & Price Modal */}
+      {/* Course Price Modal */}
       {editingCourse && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 border border-gray-100 dark:border-gray-700">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white truncate">
-                {editingCourse.title} — Karta &amp; Narx
+                {editingCourse.title} — Kurs narxi
               </h3>
               <button
                 type="button"
@@ -613,55 +647,21 @@ const Premium = () => {
                   min={1}
                   max={100000000}
                   value={courseForm.price_uzs}
-                  onChange={(e) => setCourseForm((prev) => ({ ...prev, price_uzs: e.target.value }))}
+                  onChange={(e) => setCourseForm({ price_uzs: e.target.value })}
                   required
                   className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Kursga bog&apos;langan karta raqami
-                </label>
-                <input
-                  type="text"
-                  value={courseForm.payment_card_number}
-                  onChange={(e) => setCourseForm((prev) => ({ ...prev, payment_card_number: e.target.value }))}
-                  placeholder={cardConfig.default_card_number || '8600 0000 0000 0000'}
-                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Bo&apos;sh qoldirsangiz, asosiy karta ({cardConfig.default_card_number || 'kiritilmagan'}) ishlatiladi.
+              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-300 space-y-1">
+                <p className="font-semibold">
+                  <i className="fa-solid fa-circle-info mr-1.5"></i>
+                  Yagona to&apos;lov kartasi qoidasi:
+                </p>
+                <p>
+                  To&apos;lovlar barcha kurslar uchun Super Admin biriktirgan yagona karta orqali qabul qilinadi va Admin to&apos;lov tushganini tasdiqlaganidan so&apos;ng kurs ochiladi.
                 </p>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Karta egasi ismi
-                </label>
-                <input
-                  type="text"
-                  value={courseForm.payment_card_holder}
-                  onChange={(e) => setCourseForm((prev) => ({ ...prev, payment_card_holder: e.target.value }))}
-                  placeholder={cardConfig.default_card_holder || 'F.I.SH'}
-                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50 dark:bg-gray-700/50 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={courseForm.auto_unlock}
-                  onChange={(e) => setCourseForm((prev) => ({ ...prev, auto_unlock: e.target.checked }))}
-                  className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
-                />
-                <span className="text-xs text-gray-700 dark:text-gray-300">
-                  <b>Sotib olganda darhol Mavzular bazasiga ochilsin</b>
-                  <span className="block text-gray-400 mt-0.5">
-                    O&apos;chirilgan bo&apos;lsa, to&apos;lov so&apos;rovini Admin tasdiqlaganidan keyin ochiladi.
-                  </span>
-                </span>
-              </label>
 
               <div className="pt-2 flex justify-end gap-2 border-t border-gray-100 dark:border-gray-700">
                 <button
@@ -684,8 +684,8 @@ const Premium = () => {
         </div>
       )}
 
-      {/* Manual Grant Modal */}
-      {isGrantModalOpen && (
+      {/* Manual Grant Modal (Admin only) */}
+      {IS_ADMIN_PANEL && isGrantModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 border border-gray-100 dark:border-gray-700">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">

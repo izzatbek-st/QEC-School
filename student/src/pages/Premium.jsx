@@ -4,17 +4,6 @@ import { API_URL, apiFetch } from '../api';
 
 const formatPrice = (amount) => `${Number(amount || 0).toLocaleString('ru-RU')} so'm`;
 
-function formatCardInput(value) {
-  const digits = value.replace(/\D/g, '').slice(0, 16);
-  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-}
-
-function formatExpiryInput(value) {
-  const digits = value.replace(/\D/g, '').slice(0, 4);
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-}
-
 const Premium = () => {
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
@@ -25,9 +14,6 @@ const Premium = () => {
 
   // Checkout Modal State
   const [checkoutCourse, setCheckoutCourse] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState('card_form');
-  const [cardNumberInput, setCardNumberInput] = useState('');
-  const [cardExpiryInput, setCardExpiryInput] = useState('');
   const [payerNameInput, setPayerNameInput] = useState('');
   const [transferLast4Input, setTransferLast4Input] = useState('');
   const [noteInput, setNoteInput] = useState('');
@@ -78,9 +64,6 @@ const Premium = () => {
 
   const openCheckout = (course) => {
     setCheckoutCourse(course);
-    setPaymentMethod('card_form');
-    setCardNumberInput('');
-    setCardExpiryInput('');
     setPayerNameInput('');
     setTransferLast4Input('');
     setNoteInput('');
@@ -127,24 +110,10 @@ const Premium = () => {
     if (!checkoutCourse || isPaying) return;
     setCheckoutError('');
 
-    let last4 = '';
-    if (paymentMethod === 'card_form') {
-      const digits = cardNumberInput.replace(/\D/g, '');
-      if (digits.length < 16) {
-        setCheckoutError("16 xonali karta raqamini to'liq kiriting!");
-        return;
-      }
-      if (cardExpiryInput.replace(/\D/g, '').length < 4) {
-        setCheckoutError("Karta amal qilish muddatini (OO/YY) kiriting!");
-        return;
-      }
-      last4 = digits.slice(-4);
-    } else {
-      last4 = transferLast4Input.replace(/\D/g, '').slice(-4);
-      if (!last4 && !receiptUrl) {
-        setCheckoutError("Karta oxirgi 4 raqamini kiriting yoki to'lov chekini yuklang!");
-        return;
-      }
+    const last4 = transferLast4Input.replace(/\D/g, '').slice(-4);
+    if (last4.length < 4 && !receiptUrl) {
+      setCheckoutError("To'lov chekini yuklang yoki o'tkazma qilingan kartangizning oxirgi 4 raqamini kiriting!");
+      return;
     }
 
     setIsPaying(true);
@@ -153,8 +122,8 @@ const Premium = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          payment_method: paymentMethod,
-          payer_card_last4: last4 || null,
+          payment_method: 'card_transfer',
+          payer_card_last4: last4.length === 4 ? last4 : null,
           payer_name: payerNameInput.trim() || null,
           receipt_url: receiptUrl || null,
           note: noteInput.trim() || null,
@@ -211,7 +180,7 @@ const Premium = () => {
               Chuqurlashtirilgan pulli kurslar
             </h1>
             <p className="text-sm text-indigo-100/80">
-              Kerakli premium kursni tanlang va bog&apos;langan karta orqali to&apos;lov qiling — sotib olingan kurs darhol{' '}
+              Kerakli premium kursni tanlang va ko&apos;rsatilgan karta raqamiga to&apos;lov o&apos;tkazing — admin tasdiqlaganidan so&apos;ng kurs{' '}
               <b>Mavzular bazangizga</b> avtomatik qo&apos;shiladi.
             </p>
           </div>
@@ -408,32 +377,17 @@ const Premium = () => {
               )}
             </div>
 
-            {/* Payment Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-700">
-              <button
-                type="button"
-                onClick={() => { setPaymentMethod('card_form'); setCheckoutError(''); }}
-                className={`py-2 rounded-lg text-xs font-bold transition ${
-                  paymentMethod === 'card_form'
-                    ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                    : 'text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                <i className="fa-solid fa-credit-card mr-1.5"></i>
-                Karta bilan to&apos;lash
-              </button>
-              <button
-                type="button"
-                onClick={() => { setPaymentMethod('card_transfer'); setCheckoutError(''); }}
-                className={`py-2 rounded-lg text-xs font-bold transition ${
-                  paymentMethod === 'card_transfer'
-                    ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                    : 'text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                <i className="fa-solid fa-receipt mr-1.5"></i>
-                Chek / o&apos;tkazma
-              </button>
+            {/* Honest P2P Card Transfer Instructions */}
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <i className="fa-solid fa-circle-info"></i>
+                <span>To&apos;lov tartibi:</span>
+              </p>
+              <p className="leading-relaxed">
+                1) Yuqoridagi karta raqamiga Click / Payme / bank ilovasi orqali <b>{formatPrice(checkoutCourse.price_uzs)}</b> o&apos;tkazing.
+                <br />
+                2) O&apos;tkazma chekini yuklang yoki kartangiz oxirgi 4 raqamini yuboring. Admin to&apos;lovni tasdiqlashi bilan kurs ochiladi.
+              </p>
             </div>
 
             {checkoutError && (
@@ -443,88 +397,54 @@ const Premium = () => {
             )}
 
             <form onSubmit={handleConfirmPayment} className="space-y-3.5">
-              {paymentMethod === 'card_form' ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      Sizning karta raqamingiz *
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={cardNumberInput}
-                      onChange={(e) => setCardNumberInput(formatCardInput(e.target.value))}
-                      placeholder="8600 0000 0000 0000"
-                      className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      required
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Amal muddati *
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={cardExpiryInput}
-                        onChange={(e) => setCardExpiryInput(formatExpiryInput(e.target.value))}
-                        placeholder="12/28"
-                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Karta egasi
-                      </label>
-                      <input
-                        type="text"
-                        value={payerNameInput}
-                        onChange={(e) => setPayerNameInput(e.target.value)}
-                        placeholder="Ismingiz"
-                        className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      O&apos;tkazma qilingan kartangiz oxirgi 4 raqami
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={transferLast4Input}
-                      onChange={(e) => setTransferLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="1234"
-                      className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      To&apos;lov cheki (skrinshot, ixtiyoriy)
-                    </label>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      onChange={handleReceiptUpload}
-                      className="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 dark:file:bg-indigo-950/50 file:text-indigo-700 dark:file:text-indigo-300 file:font-semibold"
-                    />
-                    {uploadingReceipt && (
-                      <p className="text-[11px] text-indigo-500 mt-1">Chek yuklanmoqda...</p>
-                    )}
-                    {receiptUrl && (
-                      <p className="text-[11px] text-emerald-600 mt-1">
-                        <i className="fa-solid fa-check mr-1"></i>Chek yuklandi!
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  To&apos;lov cheki (skrinshot, tavsiya etiladi)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleReceiptUpload}
+                  className="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 dark:file:bg-indigo-950/50 file:text-indigo-700 dark:file:text-indigo-300 file:font-semibold"
+                />
+                {uploadingReceipt && (
+                  <p className="text-[11px] text-indigo-500 mt-1">Chek yuklanmoqda...</p>
+                )}
+                {receiptUrl && (
+                  <p className="text-[11px] text-emerald-600 mt-1">
+                    <i className="fa-solid fa-check mr-1"></i>Chek muvaffaqiyatli yuklandi!
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Kartangiz oxirgi 4 raqami
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={transferLast4Input}
+                    onChange={(e) => setTransferLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="1234"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Karta egasi / Ismingiz
+                  </label>
+                  <input
+                    type="text"
+                    value={payerNameInput}
+                    onChange={(e) => setPayerNameInput(e.target.value)}
+                    placeholder="Ismingiz"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
@@ -534,7 +454,7 @@ const Premium = () => {
                   type="text"
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="Masalan: Karta orqali to'lov"
+                  placeholder="Masalan: Payme orqali o'tkazdim"
                   className="w-full px-3.5 py-2 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -552,7 +472,7 @@ const Premium = () => {
                   disabled={isPaying || uploadingReceipt}
                   className="flex-1 py-2.5 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-60"
                 >
-                  {isPaying ? 'Bajarilmoqda...' : `${formatPrice(checkoutCourse.price_uzs)} to'lash`}
+                  {isPaying ? 'Yuborilmoqda...' : "To'lov so'rovini yuborish"}
                 </button>
               </div>
             </form>

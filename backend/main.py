@@ -610,7 +610,7 @@ def ensure_quiz_attempts_columns():
                     if "payment_card_holder" not in b_cols:
                         cursor.execute("ALTER TABLE blocks ADD COLUMN payment_card_holder TEXT")
                     if "auto_unlock" not in b_cols:
-                        cursor.execute("ALTER TABLE blocks ADD COLUMN auto_unlock BOOLEAN NOT NULL DEFAULT 1")
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN auto_unlock BOOLEAN NOT NULL DEFAULT 0")
 
                 cursor.execute("PRAGMA table_info(settings)")
                 st_cols = [row[1] for row in cursor.fetchall()]
@@ -646,7 +646,7 @@ def ensure_quiz_attempts_columns():
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS price_uzs INTEGER NOT NULL DEFAULT 0"))
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_number VARCHAR"))
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_holder VARCHAR"))
-                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS auto_unlock BOOLEAN NOT NULL DEFAULT TRUE"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS auto_unlock BOOLEAN NOT NULL DEFAULT FALSE"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_number VARCHAR"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_holder VARCHAR"))
                 conn.execute(text("""
@@ -1269,10 +1269,11 @@ def update_settings(
     db_settings.avatar_url = settings.avatar_url
     db_settings.logo_url = settings.logo_url
     db_settings.theme = settings.theme
-    if settings.default_card_number is not None:
-        db_settings.default_card_number = settings.default_card_number.strip() or None
-    if settings.default_card_holder is not None:
-        db_settings.default_card_holder = settings.default_card_holder.strip() or None
+    if current_user.get("role") == "admin":
+        if settings.default_card_number is not None:
+            db_settings.default_card_number = _normalize_card_number(settings.default_card_number)
+        if settings.default_card_holder is not None:
+            db_settings.default_card_holder = settings.default_card_holder.strip() or None
 
     primary = (
         teacher
@@ -1359,11 +1360,22 @@ def _apply_block_pricing(
     target: models.Block,
     access_mode: str,
     price_uzs: Optional[int],
-    payment_card_number: Optional[str],
-    payment_card_holder: Optional[str],
-    auto_unlock: Optional[bool],
+    payment_card_number: Optional[str] = None,
+    payment_card_holder: Optional[str] = None,
+    auto_unlock: Optional[bool] = False,
+    current_role: Optional[str] = None,
 ) -> None:
+    if current_role != "admin" and (
+        (payment_card_number or "").strip() or (payment_card_holder or "").strip()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="To'lov kartasini faqat Super Admin biriktira oladi",
+        )
     target.access_mode = access_mode
+    target.payment_card_number = None
+    target.payment_card_holder = None
+    target.auto_unlock = False
     if access_mode == "premium":
         clean_price = int(price_uzs or 0)
         if clean_price <= 0:
@@ -1372,18 +1384,16 @@ def _apply_block_pricing(
                 detail="Premium kurs uchun narx 0 so'mdan katta bo'lishi kerak",
             )
         target.price_uzs = clean_price
-        if payment_card_number is not None:
-            target.payment_card_number = _normalize_card_number(payment_card_number)
-        if payment_card_holder is not None:
-            target.payment_card_holder = payment_card_holder.strip() or None
-        if auto_unlock is not None:
-            target.auto_unlock = bool(auto_unlock)
     else:
         target.price_uzs = 0
 
 
-@app.post("/api/teacher/blocks", response_model=schemas.Block, dependencies=[Depends(require_teacher)])
-def create_block(block: schemas.BlockCreate, db: Session = Depends(get_db)):
+@app.post("/api/teacher/blocks", response_model=schemas.Block)
+def create_block(
+    block: schemas.BlockCreate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_block = models.Block(
         title=block.title,
         category=block.category,
@@ -1397,7 +1407,8 @@ def create_block(block: schemas.BlockCreate, db: Session = Depends(get_db)):
         price_uzs=block.price_uzs,
         payment_card_number=block.payment_card_number,
         payment_card_holder=block.payment_card_holder,
-        auto_unlock=block.auto_unlock if block.auto_unlock is not None else True,
+        auto_unlock=False,
+        current_role=current_user["role"],
     )
     
     # Assign to groups
@@ -1417,8 +1428,13 @@ def get_block_by_id(block_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Block not found")
     return db_block
 
-@app.put("/api/teacher/blocks/{block_id}", response_model=schemas.Block, dependencies=[Depends(require_teacher)])
-def update_block(block_id: int, block_data: schemas.BlockUpdate, db: Session = Depends(get_db)):
+@app.put("/api/teacher/blocks/{block_id}", response_model=schemas.Block)
+def update_block(
+    block_id: int,
+    block_data: schemas.BlockUpdate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not db_block:
         raise HTTPException(status_code=404, detail="Block not found")
@@ -1444,7 +1460,8 @@ def update_block(block_id: int, block_data: schemas.BlockUpdate, db: Session = D
         price_uzs=next_price,
         payment_card_number=block_data.payment_card_number,
         payment_card_holder=block_data.payment_card_holder,
-        auto_unlock=block_data.auto_unlock,
+        auto_unlock=False,
+        current_role=current_user["role"],
     )
         
     if block_data.group_ids is not None:
@@ -1726,9 +1743,9 @@ def get_student_blocks(
             "badge_class": block.badge_class,
             "access_mode": block.access_mode or "groups",
             "price_uzs": block.price_uzs or 0,
-            "payment_card_number": block.payment_card_number,
-            "payment_card_holder": block.payment_card_holder,
-            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
+            "payment_card_number": None,
+            "payment_card_holder": None,
+            "auto_unlock": False,
             "groups": [],
             "topics_list": [],
         }
@@ -2731,14 +2748,10 @@ def _resolve_block_payment_card(
     block: models.Block,
     settings: Optional[models.Settings],
 ) -> tuple[str, str]:
-    block_card = _normalize_card_number(block.payment_card_number)
+    del block  # Single Admin card applies to all courses uniformly
     default_card = _normalize_card_number(settings.default_card_number) if settings else None
-    if block_card:
-        holder = (block.payment_card_holder or "").strip() or (
-            (settings.default_card_holder or "").strip() if settings else ""
-        )
-        return block_card, holder
-    return default_card or "", ((settings.default_card_holder or "").strip() if settings else "")
+    default_holder = (settings.default_card_holder or "").strip() if settings else ""
+    return default_card or "", default_holder
 
 
 def _serialize_enrollment(e: models.CourseEnrollment, include_student: bool = True) -> dict:
@@ -2812,7 +2825,7 @@ def get_student_premium_courses(
             "badge": block.badge,
             "badge_class": block.badge_class,
             "price_uzs": block.price_uzs or 0,
-            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
+            "auto_unlock": False,
             "payment_card_number": card_num,
             "payment_card_holder": card_holder,
             "has_payment_card": bool(card_num),
@@ -2870,14 +2883,18 @@ def purchase_premium_course(
         )
 
     last4_digits = re.sub(r"\D", "", payload.payer_card_last4 or "")[-4:]
-    if payload.payment_method == "card_form" and len(last4_digits) < 4:
-        raise HTTPException(status_code=400, detail="Karta raqamining oxirgi 4 ta raqamini kiriting")
+    clean_receipt = sanitize_stored_media_url(payload.receipt_url) if payload.receipt_url else None
+    if len(last4_digits) < 4 and not clean_receipt:
+        raise HTTPException(
+            status_code=400,
+            detail="To'lov chekini yuklang yoki o'tkazma qilgan kartangiz oxirgi 4 raqamini kiriting",
+        )
 
     clean_payer_name = (payload.payer_name or "").strip()[:120] or student.name
-    clean_receipt = sanitize_stored_media_url(payload.receipt_url) if payload.receipt_url else None
     clean_note = (payload.note or "").strip()[:300] or None
     now = datetime.utcnow()
-    new_status = "active" if (block.auto_unlock is None or block.auto_unlock) else "pending"
+    # Real bank card debit gateway is not connected; always wait for Admin confirmation
+    new_status = "pending"
 
     if existing:
         existing.price_paid = block.price_uzs or 0
@@ -2909,11 +2926,10 @@ def purchase_premium_course(
     db.refresh(enrollment)
     return {
         "message": (
-            f"«{block.title}» kursi muvaffaqiyatli sotib olindi va Mavzular bazasiga qo'shildi!"
-            if new_status == "active"
-            else f"«{block.title}» uchun to'lov so'rovingiz yuborildi. Admin tasdiqlagach Mavzular bazasiga qo'shiladi."
+            f"«{block.title}» uchun to'lov so'rovingiz yuborildi. "
+            "Admin to'lov tushganini tasdiqlashi bilan kurs avtomatik Mavzular bazangizga qo'shiladi."
         ),
-        "unlocked": new_status == "active",
+        "unlocked": False,
         "status": new_status,
         "enrollment": _serialize_enrollment(enrollment, include_student=True),
     }
@@ -2957,11 +2973,11 @@ def get_teacher_premium_overview(db: Session = Depends(get_db)):
             "topics": len(block.topics_list) if block.topics_list is not None else (block.topics or 0),
             "access_mode": block.access_mode or "premium",
             "price_uzs": block.price_uzs or 0,
-            "payment_card_number": block.payment_card_number or "",
-            "payment_card_holder": block.payment_card_holder or "",
+            "payment_card_number": "",
+            "payment_card_holder": "",
             "effective_card_number": effective_card,
             "effective_card_holder": effective_holder,
-            "auto_unlock": block.auto_unlock if block.auto_unlock is not None else True,
+            "auto_unlock": False,
             "enrolled_count": stat["active"],
             "pending_count": stat["pending"],
             "revenue_uzs": stat["revenue"],
@@ -2985,7 +3001,8 @@ def get_teacher_premium_overview(db: Session = Depends(get_db)):
     }
 
 
-@app.put("/api/teacher/premium/card-config", dependencies=[Depends(require_teacher)])
+@app.put("/api/admin/premium/card-config", dependencies=[Depends(require_admin)])
+@app.put("/api/teacher/premium/card-config", dependencies=[Depends(require_admin)])
 def update_premium_default_card(
     payload: schemas.PremiumCardConfigUpdate,
     db: Session = Depends(get_db),
@@ -2998,16 +3015,17 @@ def update_premium_default_card(
     db.commit()
     db.refresh(settings)
     return {
-        "message": "Asosiy to'lov kartasi saqlandi",
+        "message": "Yagona to'lov kartasi saqlandi",
         "default_card_number": settings.default_card_number or "",
         "default_card_holder": settings.default_card_holder or "",
     }
 
 
-@app.put("/api/teacher/premium/courses/{block_id}/card", dependencies=[Depends(require_teacher)])
+@app.put("/api/teacher/premium/courses/{block_id}/card")
 def update_premium_course_card(
     block_id: int,
     payload: schemas.CourseCardUpdate,
+    current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
     block = db.query(models.Block).filter(models.Block.id == block_id).first()
@@ -3022,7 +3040,8 @@ def update_premium_course_card(
         price_uzs=next_price,
         payment_card_number=payload.payment_card_number,
         payment_card_holder=payload.payment_card_holder,
-        auto_unlock=payload.auto_unlock,
+        auto_unlock=False,
+        current_role=current_user["role"],
     )
     db.commit()
     db.refresh(block)
@@ -3032,15 +3051,16 @@ def update_premium_course_card(
         "id": block.id,
         "access_mode": block.access_mode,
         "price_uzs": block.price_uzs,
-        "payment_card_number": block.payment_card_number or "",
-        "payment_card_holder": block.payment_card_holder or "",
+        "payment_card_number": "",
+        "payment_card_holder": "",
         "effective_card_number": effective_card,
         "effective_card_holder": effective_holder,
-        "auto_unlock": block.auto_unlock,
+        "auto_unlock": False,
     }
 
 
-@app.post("/api/teacher/premium/enrollments", dependencies=[Depends(require_teacher)])
+@app.post("/api/admin/premium/enrollments", dependencies=[Depends(require_admin)])
+@app.post("/api/teacher/premium/enrollments", dependencies=[Depends(require_admin)])
 def grant_manual_enrollment(
     payload: schemas.ManualEnrollmentCreate,
     db: Session = Depends(get_db),
@@ -3061,7 +3081,7 @@ def grant_manual_enrollment(
         )
         .first()
     )
-    clean_note = (payload.note or "").strip()[:300] or "Admin/O'qituvchi tomonidan ochildi"
+    clean_note = (payload.note or "").strip()[:300] or "Admin tomonidan ochildi"
     if existing:
         existing.status = "active"
         existing.note = clean_note
@@ -3084,7 +3104,8 @@ def grant_manual_enrollment(
     return _serialize_enrollment(enrollment, include_student=True)
 
 
-@app.put("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_teacher)])
+@app.put("/api/admin/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_admin)])
+@app.put("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_admin)])
 def update_enrollment_status(
     enrollment_id: int,
     payload: schemas.PremiumEnrollmentStatusUpdate,
@@ -3104,7 +3125,8 @@ def update_enrollment_status(
     return _serialize_enrollment(enr, include_student=True)
 
 
-@app.delete("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_teacher)])
+@app.delete("/api/admin/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_admin)])
+@app.delete("/api/teacher/premium/enrollments/{enrollment_id}", dependencies=[Depends(require_admin)])
 def delete_enrollment(enrollment_id: int, db: Session = Depends(get_db)):
     enr = db.query(models.CourseEnrollment).filter(models.CourseEnrollment.id == enrollment_id).first()
     if not enr:
