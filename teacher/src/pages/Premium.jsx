@@ -441,10 +441,18 @@ const Premium = () => {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${course.badge_class || 'bg-indigo-100 text-indigo-700'}`}>
-                      {course.badge || course.category}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${course.badge_class || 'bg-indigo-100 text-indigo-700'}`}>
+                        {course.badge || course.category}
+                      </span>
+                      {IS_ADMIN_PANEL && course.branch_name && (
+                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
+                          <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                          {course.branch_name}
+                        </span>
+                      )}
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 shrink-0">
                       {formatPrice(course.price_uzs)}
                     </span>
                   </div>
@@ -549,7 +557,13 @@ const Premium = () => {
                       <p className="text-xs text-gray-500 dark:text-gray-400">{enr.group_name}</p>
                     </td>
                     <td className="py-3 px-4 font-medium text-gray-800 dark:text-gray-200">
-                      {enr.block_title}
+                      <p>{enr.block_title}</p>
+                      {IS_ADMIN_PANEL && enr.branch_name && (
+                        <p className="text-[11px] text-cyan-700 dark:text-cyan-300 mt-0.5">
+                          <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                          {enr.branch_name}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {enr.price_paid > 0 ? formatPrice(enr.price_paid) : 'Bepul (Qo\'lda)'}
@@ -715,7 +729,7 @@ const Premium = () => {
                   <option value="">O&apos;quvchini tanlang</option>
                   {students.map((st) => (
                     <option key={st.id} value={st.id}>
-                      {st.name} (@{st.username}) — {st.group_name}
+                      {st.name} (@{st.username}) — {st.group_name}{st.branch_name ? ` [${st.branch_name}]` : ''}
                     </option>
                   ))}
                 </select>
@@ -734,7 +748,7 @@ const Premium = () => {
                   <option value="">Kursni tanlang</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.title} ({formatPrice(c.price_uzs)})
+                      {c.title} ({formatPrice(c.price_uzs)}){c.branch_name ? ` [${c.branch_name}]` : ''}
                     </option>
                   ))}
                 </select>

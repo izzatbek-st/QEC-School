@@ -316,6 +316,141 @@ def get_current_user(
     return decode_token(credentials.credentials)
 
 
+DEFAULT_BRANCH_NAME = "Kokand IT Academy"
+
+
+def ensure_default_branch_and_backfill(db: Session) -> models.Branch:
+    first_branch = db.query(models.Branch).order_by(models.Branch.id.asc()).first()
+    kokand = (
+        db.query(models.Branch)
+        .filter(models.Branch.name == DEFAULT_BRANCH_NAME)
+        .first()
+    )
+    if not kokand:
+        if first_branch is None:
+            kokand = models.Branch(
+                name=DEFAULT_BRANCH_NAME,
+                desc="Asosiy o'quv markazi filiali",
+                is_active=True,
+                created_at=datetime.utcnow(),
+            )
+            db.add(kokand)
+            db.commit()
+            db.refresh(kokand)
+        else:
+            kokand = first_branch
+
+    changed = False
+    for model_cls in (models.TeacherAccount, models.Group, models.Block, models.Student):
+        updated = (
+            db.query(model_cls)
+            .filter(model_cls.branch_id.is_(None))
+            .update({"branch_id": kokand.id}, synchronize_session=False)
+        )
+        if updated:
+            changed = True
+    if changed:
+        db.commit()
+    return kokand
+
+
+def _resolve_header_branch_id(request: Optional[Request], branch_id: Optional[int] = None) -> Optional[int]:
+    if branch_id is not None:
+        return branch_id
+    if request is None:
+        return None
+    raw = (request.headers.get("X-Branch-Id") or "").strip()
+    if not raw or raw.lower() in {"all", "none", "null"}:
+        return None
+    try:
+        parsed = int(raw)
+        return parsed if parsed > 0 else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Filial identifikatori noto'g'ri")
+
+
+def _ensure_branch_exists(db: Session, branch_id: int) -> models.Branch:
+    branch = db.query(models.Branch).filter(models.Branch.id == branch_id).first()
+    if not branch:
+        raise HTTPException(status_code=404, detail="Filial topilmadi")
+    return branch
+
+
+def _resolve_caller_branch_id(current_user: dict, db: Session) -> Optional[int]:
+    role = current_user.get("role")
+    if role == "admin":
+        return None
+    if role == "teacher":
+        teacher = (
+            db.query(models.TeacherAccount)
+            .filter(models.TeacherAccount.id == current_user["sub"])
+            .first()
+        )
+        if teacher:
+            if teacher.branch_id is None:
+                default_branch = ensure_default_branch_and_backfill(db)
+                teacher.branch_id = default_branch.id
+                db.commit()
+                db.refresh(teacher)
+            if teacher.branch and not teacher.branch.is_active:
+                raise HTTPException(status_code=403, detail="Siz biriktirilgan filial faolsizlantirilgan")
+            return teacher.branch_id
+        return ensure_default_branch_and_backfill(db).id
+    if role == "student":
+        student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
+        if not student:
+            raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+        if student.branch_id is None:
+            default_branch = ensure_default_branch_and_backfill(db)
+            student.branch_id = default_branch.id
+            db.commit()
+            db.refresh(student)
+        if student.branch and not student.branch.is_active:
+            raise HTTPException(status_code=403, detail="Sizning filialingiz vaqtincha faolsizlantirilgan")
+        return student.branch_id
+    return None
+
+
+def _resolve_read_branch_id(
+    current_user: dict,
+    db: Session,
+    request: Optional[Request] = None,
+    requested_branch_id: Optional[int] = None,
+) -> Optional[int]:
+    if current_user.get("role") == "admin":
+        target_id = _resolve_header_branch_id(request, requested_branch_id)
+        if target_id is not None:
+            _ensure_branch_exists(db, target_id)
+        return target_id
+    return _resolve_caller_branch_id(current_user, db)
+
+
+def _resolve_write_branch_id(
+    current_user: dict,
+    db: Session,
+    request: Optional[Request] = None,
+    body_branch_id: Optional[int] = None,
+) -> int:
+    if current_user.get("role") == "admin":
+        target_id = _resolve_header_branch_id(request, body_branch_id)
+        if target_id is not None:
+            _ensure_branch_exists(db, target_id)
+            return target_id
+        return ensure_default_branch_and_backfill(db).id
+    caller_branch_id = _resolve_caller_branch_id(current_user, db)
+    if body_branch_id is not None and body_branch_id != caller_branch_id:
+        raise HTTPException(status_code=403, detail="Boshqa filialga ma'lumot qo'shish taqiqlangan")
+    return caller_branch_id
+
+
+def _ensure_same_branch(entity_branch_id: Optional[int], current_user: dict, db: Session) -> None:
+    if current_user.get("role") == "admin":
+        return
+    caller_branch_id = _resolve_caller_branch_id(current_user, db)
+    if entity_branch_id != caller_branch_id:
+        raise HTTPException(status_code=403, detail="Boshqa filial ma'lumotlariga ruxsat yo'q")
+
+
 def require_teacher(
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -330,6 +465,8 @@ def require_teacher(
         )
         if teacher and not teacher.is_active:
             raise HTTPException(status_code=403, detail="O'qituvchi hisobi faolsizlantirilgan")
+        if teacher and teacher.branch and not teacher.branch.is_active:
+            raise HTTPException(status_code=403, detail="Siz biriktirilgan filial faolsizlantirilgan")
         if not teacher and db.query(models.TeacherAccount).first() is not None:
             raise HTTPException(status_code=401, detail="O'qituvchi hisobi topilmadi")
     return current_user
@@ -349,6 +486,12 @@ def authorize_student(student_id: int, current_user: dict) -> None:
 def get_student_accessible_blocks(student: Optional[models.Student], db: Session) -> List[models.Block]:
     if not student:
         return []
+    if student.branch_id is None:
+        default_branch = ensure_default_branch_and_backfill(db)
+        student.branch_id = default_branch.id
+        db.commit()
+    if student.branch and not student.branch.is_active:
+        raise HTTPException(status_code=403, detail="Sizning filialingiz vaqtincha faolsizlantirilgan")
     group_ids = {b.id for b in student.group.blocks} if student.group else set()
     enrolled_ids = {
         e.block_id
@@ -359,7 +502,12 @@ def get_student_accessible_blocks(student: Optional[models.Student], db: Session
         )
         .all()
     }
-    all_blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
+    all_blocks = (
+        db.query(models.Block)
+        .filter(models.Block.branch_id == student.branch_id)
+        .order_by(models.Block.id.asc())
+        .all()
+    )
     return [
         b
         for b in all_blocks
@@ -368,15 +516,22 @@ def get_student_accessible_blocks(student: Optional[models.Student], db: Session
 
 
 def authorize_block(block: models.Block, current_user: dict, db: Session) -> None:
-    if current_user["role"] in {"teacher", "admin"}:
+    if current_user["role"] == "admin":
         return
-    if block.access_mode == "free_all":
+    if current_user["role"] == "teacher":
+        _ensure_same_branch(block.branch_id, current_user, db)
         return
+
     student = db.query(models.Student).filter(
         models.Student.id == current_user["sub"]
     ).first()
     if not student:
         raise HTTPException(status_code=403, detail="Bu dars blokiga ruxsat yo'q")
+    caller_branch_id = _resolve_caller_branch_id(current_user, db)
+    if block.branch_id != caller_branch_id:
+        raise HTTPException(status_code=403, detail="Boshqa filial dars blokiga ruxsat yo'q")
+    if block.access_mode == "free_all":
+        return
     if student.group and block in student.group.blocks:
         return
     enrolled = db.query(models.CourseEnrollment).filter(
@@ -611,6 +766,14 @@ def ensure_quiz_attempts_columns():
                         cursor.execute("ALTER TABLE blocks ADD COLUMN payment_card_holder TEXT")
                     if "auto_unlock" not in b_cols:
                         cursor.execute("ALTER TABLE blocks ADD COLUMN auto_unlock BOOLEAN NOT NULL DEFAULT 0")
+                    if "branch_id" not in b_cols:
+                        cursor.execute("ALTER TABLE blocks ADD COLUMN branch_id INTEGER")
+
+                for tbl_name in ("groups", "students", "teachers"):
+                    cursor.execute(f"PRAGMA table_info({tbl_name})")
+                    tbl_cols = [row[1] for row in cursor.fetchall()]
+                    if tbl_cols and "branch_id" not in tbl_cols:
+                        cursor.execute(f"ALTER TABLE {tbl_name} ADD COLUMN branch_id INTEGER")
 
                 cursor.execute("PRAGMA table_info(settings)")
                 st_cols = [row[1] for row in cursor.fetchall()]
@@ -647,6 +810,10 @@ def ensure_quiz_attempts_columns():
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_number VARCHAR"))
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS payment_card_holder VARCHAR"))
                 conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS auto_unlock BOOLEAN NOT NULL DEFAULT FALSE"))
+                conn.execute(text("ALTER TABLE blocks ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
+                conn.execute(text("ALTER TABLE groups ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
+                conn.execute(text("ALTER TABLE students ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
+                conn.execute(text("ALTER TABLE teachers ADD COLUMN IF NOT EXISTS branch_id INTEGER"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_number VARCHAR"))
                 conn.execute(text("ALTER TABLE settings ADD COLUMN IF NOT EXISTS default_card_holder VARCHAR"))
                 conn.execute(text("""
@@ -807,8 +974,14 @@ def get_student_stats(student_id: int, db: Session) -> dict:
     }
 
 
-def get_leaderboard_data(db: Session, group_id: Optional[int] = None) -> List[dict]:
+def get_leaderboard_data(
+    db: Session,
+    group_id: Optional[int] = None,
+    branch_id: Optional[int] = None,
+) -> List[dict]:
     query = db.query(models.Student)
+    if branch_id is not None:
+        query = query.filter(models.Student.branch_id == branch_id)
     if group_id:
         query = query.filter(models.Student.group_id == group_id)
     students = query.all()
@@ -845,6 +1018,8 @@ def get_leaderboard_data(db: Session, group_id: Optional[int] = None) -> List[di
             "score": s.score,
             "group_id": s.group_id,
             "group_name": s.group.name if s.group else "Noma'lum",
+            "branch_id": s.branch_id,
+            "branch_name": s.branch.name if s.branch else DEFAULT_BRANCH_NAME,
             "accuracy_pct": accuracy_pct,
             "completed_lessons": lessons_cnt,
             "completed_quizzes": quizzes_cnt,
@@ -927,6 +1102,7 @@ def seed_primary_teacher_from_settings(db: Session) -> Optional[models.TeacherAc
             .first()
         )
 
+    default_branch = ensure_default_branch_and_backfill(db)
     if not primary:
         primary = models.TeacherAccount(
             name=settings.name or "Jasur O'qituvchi",
@@ -937,6 +1113,7 @@ def seed_primary_teacher_from_settings(db: Session) -> Optional[models.TeacherAc
             avatar_url=settings.avatar_url or "https://placehold.co/100x100/6366f1/ffffff?text=Teacher",
             is_active=True,
             is_primary=True,
+            branch_id=default_branch.id,
             created_at=datetime.utcnow(),
         )
         db.add(primary)
@@ -946,6 +1123,9 @@ def seed_primary_teacher_from_settings(db: Session) -> Optional[models.TeacherAc
         changed = False
         if not primary.is_primary:
             primary.is_primary = True
+            changed = True
+        if primary.branch_id is None:
+            primary.branch_id = default_branch.id
             changed = True
         if settings.password and primary.password != settings.password:
             primary.password = settings.password
@@ -959,6 +1139,7 @@ def seed_primary_teacher_from_settings(db: Session) -> Optional[models.TeacherAc
 def init_db(db: Session):
     models.Base.metadata.create_all(bind=engine)
     ensure_quiz_attempts_columns()
+    ensure_default_branch_and_backfill(db)
     settings = db.query(models.Settings).first()
     if not settings:
         default_settings = models.Settings(
@@ -976,6 +1157,7 @@ def init_db(db: Session):
         db.commit()
     seed_admin_account_if_empty(db)
     seed_primary_teacher_from_settings(db)
+    ensure_default_branch_and_backfill(db)
 
 
 @app.on_event("startup")
@@ -1000,6 +1182,7 @@ def startup_event():
                     settings.password = hash_password(INITIAL_ADMIN_PASSWORD)
                     db.commit()
                 seed_primary_teacher_from_settings(db)
+                ensure_default_branch_and_backfill(db)
                 break
             finally:
                 db.close()
@@ -1054,6 +1237,12 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
         if valid:
             if not teacher.is_active:
                 raise HTTPException(status_code=403, detail="O'qituvchi hisobingiz faolsizlantirilgan")
+            if teacher.branch_id is None:
+                teacher.branch_id = ensure_default_branch_and_backfill(db).id
+                db.commit()
+                db.refresh(teacher)
+            if teacher.branch and not teacher.branch.is_active:
+                raise HTTPException(status_code=403, detail="Siz biriktirilgan filial faolsizlantirilgan")
             if legacy_password:
                 hashed = hash_password(login_data.password)
                 teacher.password = hashed
@@ -1068,6 +1257,8 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
                 "specialty": teacher.specialty,
                 "avatar_url": teacher.avatar_url,
                 "is_primary": bool(teacher.is_primary),
+                "branch_id": teacher.branch_id,
+                "branch_name": teacher.branch.name if teacher.branch else DEFAULT_BRANCH_NAME,
                 "access_token": create_access_token("teacher", teacher.id),
             }
 
@@ -1095,6 +1286,12 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
                 "username": "admin",
                 "name": settings.name,
                 "is_primary": True,
+                "branch_id": primary_teacher.branch_id if primary_teacher else None,
+                "branch_name": (
+                    primary_teacher.branch.name
+                    if (primary_teacher and primary_teacher.branch)
+                    else DEFAULT_BRANCH_NAME
+                ),
                 "access_token": create_access_token("teacher", teacher_id),
             }
 
@@ -1121,6 +1318,12 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
     if student:
         valid, legacy_password = verify_password(login_data.password, student.password)
         if valid:
+            if student.branch_id is None:
+                student.branch_id = ensure_default_branch_and_backfill(db).id
+                db.commit()
+                db.refresh(student)
+            if student.branch and not student.branch.is_active:
+                raise HTTPException(status_code=403, detail="Sizning filialingiz vaqtincha faolsizlantirilgan")
             if legacy_password:
                 student.password = hash_password(login_data.password)
                 db.commit()
@@ -1128,6 +1331,8 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
                 "role": "student",
                 "id": student.id,
                 "name": student.name,
+                "branch_id": student.branch_id,
+                "branch_name": student.branch.name if student.branch else DEFAULT_BRANCH_NAME,
                 "access_token": create_access_token("student", student.id),
             }
 
@@ -1329,25 +1534,54 @@ def update_teacher_password(
     return {"message": "Parol muvaffaqiyatli yangilandi"}
 
 
-@app.get("/api/teacher/dashboard", dependencies=[Depends(require_teacher)])
-def get_dashboard(db: Session = Depends(get_db)):
-    total_students = db.query(models.Student).count()
-    active_groups = db.query(models.Group).count()
-    total_blocks = db.query(models.Block).count()
-    
-    students = db.query(models.Student).all()
-    avg_score = sum(s.score for s in students) / len(students) if students else 0
+@app.get("/api/teacher/dashboard")
+def get_dashboard(
+    request: Request,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    student_q = db.query(models.Student)
+    group_q = db.query(models.Group)
+    block_q = db.query(models.Block)
+    if effective_branch_id is not None:
+        student_q = student_q.filter(models.Student.branch_id == effective_branch_id)
+        group_q = group_q.filter(models.Group.branch_id == effective_branch_id)
+        block_q = block_q.filter(models.Block.branch_id == effective_branch_id)
+
+    students = student_q.all()
+    total_students = len(students)
+    active_groups = group_q.count()
+    total_blocks = block_q.count()
+    avg_score = sum(s.score for s in students) / total_students if total_students else 0
+
+    branch_name = None
+    if effective_branch_id is not None:
+        br = db.query(models.Branch).filter(models.Branch.id == effective_branch_id).first()
+        branch_name = br.name if br else None
 
     return {
         "students": total_students,
         "groups": active_groups,
         "blocks": total_blocks,
-        "avg_score": round(avg_score, 1)
+        "avg_score": round(avg_score, 1),
+        "branch_id": effective_branch_id,
+        "branch_name": branch_name,
     }
 
-@app.get("/api/teacher/blocks", response_model=List[schemas.Block], dependencies=[Depends(require_teacher)])
-def get_blocks(db: Session = Depends(get_db)):
-    return db.query(models.Block).order_by(models.Block.id.desc()).all()
+@app.get("/api/teacher/blocks", response_model=List[schemas.Block])
+def get_blocks(
+    request: Request,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    q = db.query(models.Block)
+    if effective_branch_id is not None:
+        q = q.filter(models.Block.branch_id == effective_branch_id)
+    return q.order_by(models.Block.id.desc()).all()
 
 def _normalize_card_number(raw: Optional[str]) -> Optional[str]:
     if not raw:
@@ -1391,15 +1625,18 @@ def _apply_block_pricing(
 @app.post("/api/teacher/blocks", response_model=schemas.Block)
 def create_block(
     block: schemas.BlockCreate,
+    request: Request,
     current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
+    target_branch_id = _resolve_write_branch_id(current_user, db, request, block.branch_id)
     db_block = models.Block(
         title=block.title,
         category=block.category,
         desc=block.desc,
         badge=block.badge,
-        badge_class=block.badge_class
+        badge_class=block.badge_class,
+        branch_id=target_branch_id,
     )
     _apply_block_pricing(
         db_block,
@@ -1411,9 +1648,12 @@ def create_block(
         current_role=current_user["role"],
     )
     
-    # Assign to groups
+    # Assign to groups from same branch only
     if block.group_ids:
         groups = db.query(models.Group).filter(models.Group.id.in_(block.group_ids)).all()
+        for grp in groups:
+            if grp.branch_id != target_branch_id:
+                raise HTTPException(status_code=400, detail="Tanlangan guruh boshqa filialga tegishli")
         db_block.groups = groups
 
     db.add(db_block)
@@ -1421,11 +1661,16 @@ def create_block(
     db.refresh(db_block)
     return db_block
 
-@app.get("/api/teacher/blocks/{block_id}", response_model=schemas.Block, dependencies=[Depends(require_teacher)])
-def get_block_by_id(block_id: int, db: Session = Depends(get_db)):
+@app.get("/api/teacher/blocks/{block_id}", response_model=schemas.Block)
+def get_block_by_id(
+    block_id: int,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not db_block:
         raise HTTPException(status_code=404, detail="Block not found")
+    _ensure_same_branch(db_block.branch_id, current_user, db)
     return db_block
 
 @app.put("/api/teacher/blocks/{block_id}", response_model=schemas.Block)
@@ -1438,6 +1683,12 @@ def update_block(
     db_block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not db_block:
         raise HTTPException(status_code=404, detail="Block not found")
+    _ensure_same_branch(db_block.branch_id, current_user, db)
+    if block_data.branch_id is not None:
+        if current_user["role"] != "admin" and block_data.branch_id != db_block.branch_id:
+            raise HTTPException(status_code=403, detail="Blok filialini faqat Super Admin o'zgartira oladi")
+        _ensure_branch_exists(db, block_data.branch_id)
+        db_block.branch_id = block_data.branch_id
     
     if block_data.title is not None:
         db_block.title = block_data.title
@@ -1466,14 +1717,26 @@ def update_block(
         
     if block_data.group_ids is not None:
         groups = db.query(models.Group).filter(models.Group.id.in_(block_data.group_ids)).all()
+        for grp in groups:
+            if grp.branch_id != db_block.branch_id:
+                raise HTTPException(status_code=400, detail="Tanlangan guruh boshqa filialga tegishli")
         db_block.groups = groups
 
     db.commit()
     db.refresh(db_block)
     return db_block
 
-@app.put("/api/teacher/blocks/{block_id}/reorder", dependencies=[Depends(require_teacher)])
-def reorder_block_topics(block_id: int, reorder_data: schemas.BlockTopicsReorder, db: Session = Depends(get_db)):
+@app.put("/api/teacher/blocks/{block_id}/reorder")
+def reorder_block_topics(
+    block_id: int,
+    reorder_data: schemas.BlockTopicsReorder,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    db_block = db.query(models.Block).filter(models.Block.id == block_id).first()
+    if not db_block:
+        raise HTTPException(status_code=404, detail="Block not found")
+    _ensure_same_branch(db_block.branch_id, current_user, db)
     for item in reorder_data.topics:
         db.query(models.Topic).filter(
             models.Topic.id == item.id,
@@ -1482,11 +1745,16 @@ def reorder_block_topics(block_id: int, reorder_data: schemas.BlockTopicsReorder
     db.commit()
     return {"message": "Topics reordered successfully"}
 
-@app.delete("/api/teacher/blocks/{block_id}", dependencies=[Depends(require_teacher)])
-def delete_block(block_id: int, db: Session = Depends(get_db)):
+@app.delete("/api/teacher/blocks/{block_id}")
+def delete_block(
+    block_id: int,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not db_block:
         raise HTTPException(status_code=404, detail="Block not found")
+    _ensure_same_branch(db_block.branch_id, current_user, db)
     topic_ids = [t.id for t in db_block.topics_list]
     if topic_ids:
         db.query(models.QuizAttempt).filter(models.QuizAttempt.topic_id.in_(topic_ids)).delete(synchronize_session=False)
@@ -1497,36 +1765,70 @@ def delete_block(block_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Block deleted successfully"}
 
-@app.get("/api/teacher/groups", response_model=List[schemas.Group], dependencies=[Depends(require_teacher)])
-def get_groups(db: Session = Depends(get_db)):
-    return db.query(models.Group).all()
+@app.get("/api/teacher/groups", response_model=List[schemas.Group])
+def get_groups(
+    request: Request,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    q = db.query(models.Group)
+    if effective_branch_id is not None:
+        q = q.filter(models.Group.branch_id == effective_branch_id)
+    return q.all()
 
-@app.post("/api/teacher/groups", response_model=schemas.Group, dependencies=[Depends(require_teacher)])
-def create_group(group: schemas.GroupCreate, db: Session = Depends(get_db)):
-    db_group = models.Group(**group.dict())
+@app.post("/api/teacher/groups", response_model=schemas.Group)
+def create_group(
+    group: schemas.GroupCreate,
+    request: Request,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    target_branch_id = _resolve_write_branch_id(current_user, db, request, group.branch_id)
+    db_group = models.Group(name=group.name, desc=group.desc, branch_id=target_branch_id)
     db.add(db_group)
     db.commit()
     db.refresh(db_group)
     return db_group
 
-@app.put("/api/teacher/groups/{group_id}", response_model=schemas.Group, dependencies=[Depends(require_teacher)])
-def update_group(group_id: int, group_data: schemas.GroupUpdate, db: Session = Depends(get_db)):
+@app.put("/api/teacher/groups/{group_id}", response_model=schemas.Group)
+def update_group(
+    group_id: int,
+    group_data: schemas.GroupUpdate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_group = db.query(models.Group).filter(models.Group.id == group_id).first()
     if not db_group:
         raise HTTPException(status_code=404, detail="Group not found")
+    _ensure_same_branch(db_group.branch_id, current_user, db)
     if group_data.name is not None:
         db_group.name = group_data.name
     if group_data.desc is not None:
         db_group.desc = group_data.desc
+    if group_data.branch_id is not None and group_data.branch_id != db_group.branch_id:
+        if current_user["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Guruh filialini faqat Super Admin o'zgartira oladi")
+        _ensure_branch_exists(db, group_data.branch_id)
+        db_group.branch_id = group_data.branch_id
+        db.query(models.Student).filter(models.Student.group_id == db_group.id).update(
+            {"branch_id": group_data.branch_id}, synchronize_session=False
+        )
     db.commit()
     db.refresh(db_group)
     return db_group
 
-@app.delete("/api/teacher/groups/{group_id}", dependencies=[Depends(require_teacher)])
-def delete_group(group_id: int, db: Session = Depends(get_db)):
+@app.delete("/api/teacher/groups/{group_id}")
+def delete_group(
+    group_id: int,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_group = db.query(models.Group).filter(models.Group.id == group_id).first()
     if not db_group:
         raise HTTPException(status_code=404, detail="Group not found")
+    _ensure_same_branch(db_group.branch_id, current_user, db)
     student_ids = [s.id for s in db_group.students]
     if student_ids:
         db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id.in_(student_ids)).delete(synchronize_session=False)
@@ -1537,9 +1839,18 @@ def delete_group(group_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Group deleted successfully"}
 
-@app.get("/api/teacher/students", response_model=List[schemas.StudentDetail], dependencies=[Depends(require_teacher)])
-def get_all_students(db: Session = Depends(get_db)):
-    students = db.query(models.Student).order_by(models.Student.id.desc()).all()
+@app.get("/api/teacher/students", response_model=List[schemas.StudentDetail])
+def get_all_students(
+    request: Request,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    q = db.query(models.Student)
+    if effective_branch_id is not None:
+        q = q.filter(models.Student.branch_id == effective_branch_id)
+    students = q.order_by(models.Student.id.desc()).all()
     result = []
     for s in students:
         result.append({
@@ -1550,21 +1861,28 @@ def get_all_students(db: Session = Depends(get_db)):
             "color": s.color,
             "score": s.score,
             "group_id": s.group_id,
-            "group_name": s.group.name if s.group else "Guruhsiz"
+            "group_name": s.group.name if s.group else "Guruhsiz",
+            "branch_id": s.branch_id,
+            "branch_name": s.branch.name if s.branch else DEFAULT_BRANCH_NAME,
         })
     return result
 
-@app.post("/api/teacher/students", response_model=schemas.StudentDetail, dependencies=[Depends(require_teacher)])
-def create_student_global(student: schemas.StudentCreateWithGroup, db: Session = Depends(get_db)):
+@app.post("/api/teacher/students", response_model=schemas.StudentDetail)
+def create_student_global(
+    student: schemas.StudentCreateWithGroup,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     group = db.query(models.Group).filter(models.Group.id == student.group_id).first()
     if not group:
         raise HTTPException(status_code=404, detail="Guruh topilmadi")
+    _ensure_same_branch(group.branch_id, current_user, db)
     
     ensure_student_username_available(db, student.username)
         
     student_data = student.model_dump()
     student_data["password"] = hash_password(student_data["password"])
-    db_student = models.Student(**student_data)
+    db_student = models.Student(**student_data, branch_id=group.branch_id)
     db.add(db_student)
     db.commit()
     db.refresh(db_student)
@@ -1576,30 +1894,44 @@ def create_student_global(student: schemas.StudentCreateWithGroup, db: Session =
         "color": db_student.color,
         "score": db_student.score,
         "group_id": db_student.group_id,
-        "group_name": group.name
+        "group_name": group.name,
+        "branch_id": db_student.branch_id,
+        "branch_name": group.branch.name if group.branch else DEFAULT_BRANCH_NAME,
     }
 
-@app.post("/api/teacher/groups/{group_id}/students", response_model=schemas.Student, dependencies=[Depends(require_teacher)])
-def create_student_in_group(group_id: int, student: schemas.StudentCreate, db: Session = Depends(get_db)):
+@app.post("/api/teacher/groups/{group_id}/students", response_model=schemas.Student)
+def create_student_in_group(
+    group_id: int,
+    student: schemas.StudentCreate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_group = db.query(models.Group).filter(models.Group.id == group_id).first()
     if not db_group:
         raise HTTPException(status_code=404, detail="Group not found")
+    _ensure_same_branch(db_group.branch_id, current_user, db)
     
     ensure_student_username_available(db, student.username)
 
     student_data = student.model_dump()
     student_data["password"] = hash_password(student_data["password"])
-    db_student = models.Student(**student_data, group_id=group_id)
+    db_student = models.Student(**student_data, group_id=group_id, branch_id=db_group.branch_id)
     db.add(db_student)
     db.commit()
     db.refresh(db_student)
     return db_student
 
-@app.put("/api/teacher/students/{student_id}", response_model=schemas.StudentDetail, dependencies=[Depends(require_teacher)])
-def update_student_credentials(student_id: int, update_data: schemas.StudentUpdate, db: Session = Depends(get_db)):
+@app.put("/api/teacher/students/{student_id}", response_model=schemas.StudentDetail)
+def update_student_credentials(
+    student_id: int,
+    update_data: schemas.StudentUpdate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not db_student:
         raise HTTPException(status_code=404, detail="Student not found")
+    _ensure_same_branch(db_student.branch_id, current_user, db)
     
     if update_data.username and update_data.username != db_student.username:
         ensure_student_username_available(db, update_data.username)
@@ -1618,7 +1950,11 @@ def update_student_credentials(student_id: int, update_data: schemas.StudentUpda
         group = db.query(models.Group).filter(models.Group.id == update_data.group_id).first()
         if not group:
             raise HTTPException(status_code=404, detail="Tanlangan guruh topilmadi")
+        _ensure_same_branch(group.branch_id, current_user, db)
+        if current_user["role"] != "admin" and group.branch_id != db_student.branch_id:
+            raise HTTPException(status_code=400, detail="Tanlangan guruh boshqa filialga tegishli")
         db_student.group_id = update_data.group_id
+        db_student.branch_id = group.branch_id
 
     db.commit()
     db.refresh(db_student)
@@ -1630,14 +1966,21 @@ def update_student_credentials(student_id: int, update_data: schemas.StudentUpda
         "color": db_student.color,
         "score": db_student.score,
         "group_id": db_student.group_id,
-        "group_name": db_student.group.name if db_student.group else "Guruhsiz"
+        "group_name": db_student.group.name if db_student.group else "Guruhsiz",
+        "branch_id": db_student.branch_id,
+        "branch_name": db_student.branch.name if db_student.branch else DEFAULT_BRANCH_NAME,
     }
 
-@app.delete("/api/teacher/students/{student_id}", dependencies=[Depends(require_teacher)])
-def delete_student(student_id: int, db: Session = Depends(get_db)):
+@app.delete("/api/teacher/students/{student_id}")
+def delete_student(
+    student_id: int,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not db_student:
         raise HTTPException(status_code=404, detail="Student not found")
+    _ensure_same_branch(db_student.branch_id, current_user, db)
     # Clean up student quiz attempts, answers, lesson completions, premium enrollments
     db.query(models.QuizAttempt).filter(models.QuizAttempt.student_id == student_id).delete()
     db.query(models.LessonCompletion).filter(models.LessonCompletion.student_id == student_id).delete()
@@ -1646,12 +1989,21 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Student deleted successfully"}
 
-@app.get("/api/teacher/results", dependencies=[Depends(require_teacher)])
+@app.get("/api/teacher/results")
 def get_results(
+    request: Request,
     group_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
 ):
-    return get_leaderboard_data(db, group_id)
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    if group_id is not None:
+        grp = db.query(models.Group).filter(models.Group.id == group_id).first()
+        if not grp:
+            raise HTTPException(status_code=404, detail="Guruh topilmadi")
+        _ensure_same_branch(grp.branch_id, current_user, db)
+    return get_leaderboard_data(db, group_id, branch_id=effective_branch_id)
 
 
 # ========================================
@@ -1660,11 +2012,20 @@ def get_results(
 
 @app.get("/api/results/leaderboard")
 def get_leaderboard(
+    request: Request,
     group_id: Optional[int] = None,
+    branch_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    _current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
-    return get_leaderboard_data(db, group_id)
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
+    if group_id is not None:
+        grp = db.query(models.Group).filter(models.Group.id == group_id).first()
+        if not grp:
+            raise HTTPException(status_code=404, detail="Guruh topilmadi")
+        if effective_branch_id is not None and grp.branch_id != effective_branch_id:
+            raise HTTPException(status_code=403, detail="Boshqa filial guruhini ko'rish taqiqlangan")
+    return get_leaderboard_data(db, group_id, branch_id=effective_branch_id)
 
 @app.get("/api/student/{student_id}/dashboard")
 def get_student_dashboard(
@@ -1676,12 +2037,16 @@ def get_student_dashboard(
     student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
+    if current_user["role"] == "teacher":
+        _ensure_same_branch(student.branch_id, current_user, db)
+    elif current_user["role"] == "student":
+        _resolve_caller_branch_id(current_user, db)
     
     group = student.group
     accessible_blocks = get_student_accessible_blocks(student, db)
     blocks_count = len(accessible_blocks)
 
-    global_board = get_leaderboard_data(db)
+    global_board = get_leaderboard_data(db, branch_id=student.branch_id)
     student_entry = next((s for s in global_board if s["id"] == student.id), None)
     global_rank = student_entry["rank"] if student_entry else 1
 
@@ -1704,7 +2069,9 @@ def get_student_dashboard(
             "color": student.color,
             "score": student.score,
             "group_id": student.group_id,
-            "group_name": group.name if group else "Noma'lum"
+            "group_name": group.name if group else "Noma'lum",
+            "branch_id": student.branch_id,
+            "branch_name": student.branch.name if student.branch else DEFAULT_BRANCH_NAME,
         },
         "stats": {
             "active_blocks": blocks_count,
@@ -2219,14 +2586,20 @@ def get_student_attempt_detail(
     }
 
 
-@app.get("/api/teacher/attempts", dependencies=[Depends(require_teacher)])
+@app.get("/api/teacher/attempts")
 def get_teacher_attempts(
+    request: Request,
     student_id: Optional[int] = None,
     group_id: Optional[int] = None,
     topic_id: Optional[int] = None,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
     query = db.query(models.QuizAttempt).join(models.Student, models.QuizAttempt.student_id == models.Student.id)
+    if effective_branch_id is not None:
+        query = query.filter(models.Student.branch_id == effective_branch_id)
     if student_id:
         query = query.filter(models.QuizAttempt.student_id == student_id)
     if group_id:
@@ -2249,6 +2622,8 @@ def get_teacher_attempts(
             "student_color": student.color if student else "bg-indigo-100 text-indigo-600",
             "group_id": group.id if group else None,
             "group_name": group.name if group else "Noma'lum",
+            "branch_id": student.branch_id if student else None,
+            "branch_name": student.branch.name if (student and student.branch) else DEFAULT_BRANCH_NAME,
             "topic_id": att.topic_id,
             "topic_title": topic.title if topic else "Test",
             "block_id": block.id if block else None,
@@ -2263,15 +2638,18 @@ def get_teacher_attempts(
     return results
 
 
-@app.get("/api/teacher/attempts/{attempt_id}", dependencies=[Depends(require_teacher)])
+@app.get("/api/teacher/attempts/{attempt_id}")
 def get_teacher_attempt_detail(
     attempt_id: int,
+    current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
     att = db.query(models.QuizAttempt).filter(models.QuizAttempt.id == attempt_id).first()
     if not att:
         raise HTTPException(status_code=404, detail="Test natijasi topilmadi")
     student = att.student
+    if student:
+        _ensure_same_branch(student.branch_id, current_user, db)
     group = student.group if student else None
     topic = att.topic
     block = topic.block if topic else None
@@ -2298,14 +2676,17 @@ def get_teacher_attempt_detail(
     }
 
 
-@app.delete("/api/teacher/attempts/{attempt_id}", dependencies=[Depends(require_teacher)])
+@app.delete("/api/teacher/attempts/{attempt_id}")
 def delete_teacher_attempt(
     attempt_id: int,
+    current_user: dict = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
     att = db.query(models.QuizAttempt).filter(models.QuizAttempt.id == attempt_id).first()
     if not att:
         raise HTTPException(status_code=404, detail="Test natijasi topilmadi")
+    if att.student:
+        _ensure_same_branch(att.student.branch_id, current_user, db)
     student_id = att.student_id
     db.delete(att)
     db.commit()
@@ -2314,11 +2695,17 @@ def delete_teacher_attempt(
     return {"message": "Test natijasi bekor qilindi. O'quvchi testni qayta topshirishi mumkin."}
 
 
-@app.post("/api/teacher/blocks/{block_id}/topics", response_model=schemas.Topic, dependencies=[Depends(require_teacher)])
-def create_topic(block_id: int, topic: schemas.TopicCreate, db: Session = Depends(get_db)):
+@app.post("/api/teacher/blocks/{block_id}/topics", response_model=schemas.Topic)
+def create_topic(
+    block_id: int,
+    topic: schemas.TopicCreate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not block:
         raise HTTPException(status_code=404, detail="Block not found")
+    _ensure_same_branch(block.branch_id, current_user, db)
     
     topic_data = topic.dict()
     if topic_data.get("video_url"):
@@ -2339,11 +2726,18 @@ def create_topic(block_id: int, topic: schemas.TopicCreate, db: Session = Depend
     db.refresh(db_topic)
     return db_topic
 
-@app.put("/api/teacher/topics/{topic_id}", response_model=schemas.Topic, dependencies=[Depends(require_teacher)])
-def update_topic(topic_id: int, topic: schemas.TopicCreate, db: Session = Depends(get_db)):
+@app.put("/api/teacher/topics/{topic_id}", response_model=schemas.Topic)
+def update_topic(
+    topic_id: int,
+    topic: schemas.TopicCreate,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_topic = db.query(models.Topic).filter(models.Topic.id == topic_id).first()
     if not db_topic:
         raise HTTPException(status_code=404, detail="Topic not found")
+    if db_topic.block:
+        _ensure_same_branch(db_topic.block.branch_id, current_user, db)
     
     topic_data = topic.dict()
     if topic_data.get("video_url"):
@@ -2358,11 +2752,17 @@ def update_topic(topic_id: int, topic: schemas.TopicCreate, db: Session = Depend
     db.refresh(db_topic)
     return db_topic
 
-@app.delete("/api/teacher/topics/{topic_id}", dependencies=[Depends(require_teacher)])
-def delete_topic(topic_id: int, db: Session = Depends(get_db)):
+@app.delete("/api/teacher/topics/{topic_id}")
+def delete_topic(
+    topic_id: int,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
     db_topic = db.query(models.Topic).filter(models.Topic.id == topic_id).first()
     if not db_topic:
         raise HTTPException(status_code=404, detail="Topic not found")
+    if db_topic.block:
+        _ensure_same_branch(db_topic.block.branch_id, current_user, db)
         
     block = db_topic.block
     db.query(models.QuizAttempt).filter(models.QuizAttempt.topic_id == topic_id).delete(synchronize_session=False)
@@ -2379,9 +2779,11 @@ def delete_topic(topic_id: int, db: Session = Depends(get_db)):
 @app.post("/api/ai/chat", response_model=schemas.AIChatResponse)
 def ai_chat(
     payload: schemas.AIChatRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request)
     user_key = f"{current_user['role']}:{current_user['sub']}"
     if not check_user_rate_limit(user_key):
         raise HTTPException(
@@ -2400,6 +2802,7 @@ def ai_chat(
         block_id=payload.block_id,
         page_context=payload.page_context,
         user_query=latest_user_msg,
+        branch_id=effective_branch_id,
     )
     try:
         reply, provider = generate_ai_reply(
@@ -2419,9 +2822,12 @@ def ai_chat(
 
 @app.get("/api/admin/overview")
 def get_admin_overview(
+    request: Request,
+    branch_id: Optional[int] = None,
     admin: dict = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    effective_branch_id = _resolve_read_branch_id(admin, db, request, branch_id)
     admin_row = (
         db.query(models.AdminAccount)
         .filter(models.AdminAccount.id == admin["sub"])
@@ -2429,14 +2835,39 @@ def get_admin_overview(
         or db.query(models.AdminAccount).first()
     )
     teacher_settings = db.query(models.Settings).first()
-    students = db.query(models.Student).all()
 
+    block_q = db.query(models.Block)
+    topic_q = db.query(models.Topic).join(models.Block, models.Topic.block_id == models.Block.id)
+    group_q = db.query(models.Group)
+    student_q = db.query(models.Student)
+    teacher_q = db.query(models.TeacherAccount)
+    comp_q = db.query(models.LessonCompletion).join(models.Student, models.LessonCompletion.student_id == models.Student.id)
+    att_q = db.query(models.QuizAttempt).join(models.Student, models.QuizAttempt.student_id == models.Student.id)
+    enr_q = db.query(models.CourseEnrollment).join(models.Block, models.CourseEnrollment.block_id == models.Block.id)
+
+    if effective_branch_id is not None:
+        block_q = block_q.filter(models.Block.branch_id == effective_branch_id)
+        topic_q = topic_q.filter(models.Block.branch_id == effective_branch_id)
+        group_q = group_q.filter(models.Group.branch_id == effective_branch_id)
+        student_q = student_q.filter(models.Student.branch_id == effective_branch_id)
+        teacher_q = teacher_q.filter(models.TeacherAccount.branch_id == effective_branch_id)
+        comp_q = comp_q.filter(models.Student.branch_id == effective_branch_id)
+        att_q = att_q.filter(models.Student.branch_id == effective_branch_id)
+        enr_q = enr_q.filter(models.Block.branch_id == effective_branch_id)
+
+    students = student_q.all()
     recent_attempts = (
-        db.query(models.QuizAttempt)
+        att_q
         .order_by(models.QuizAttempt.updated_at.desc(), models.QuizAttempt.id.desc())
         .limit(8)
         .all()
     )
+
+    selected_branch = None
+    if effective_branch_id is not None:
+        br = db.query(models.Branch).filter(models.Branch.id == effective_branch_id).first()
+        if br:
+            selected_branch = {"id": br.id, "name": br.name, "is_active": bool(br.is_active)}
 
     return {
         "admin": {
@@ -2452,18 +2883,20 @@ def get_admin_overview(
             "logo_url": teacher_settings.logo_url,
             "theme": teacher_settings.theme,
         } if teacher_settings else None,
+        "selected_branch": selected_branch,
         "counts": {
-            "blocks": db.query(models.Block).count(),
-            "topics": db.query(models.Topic).count(),
-            "groups": db.query(models.Group).count(),
+            "branches": db.query(models.Branch).count(),
+            "blocks": block_q.count(),
+            "topics": topic_q.count(),
+            "groups": group_q.count(),
             "students": len(students),
-            "teachers": db.query(models.TeacherAccount).count(),
-            "completions": db.query(models.LessonCompletion).count(),
-            "attempts": db.query(models.QuizAttempt).count(),
+            "teachers": teacher_q.count(),
+            "completions": comp_q.count(),
+            "attempts": att_q.count(),
             "total_score": sum((s.score or 0) for s in students),
-            "premium_courses": db.query(models.Block).filter(models.Block.access_mode == "premium").count(),
-            "active_enrollments": db.query(models.CourseEnrollment).filter(models.CourseEnrollment.status == "active").count(),
-            "pending_enrollments": db.query(models.CourseEnrollment).filter(models.CourseEnrollment.status == "pending").count(),
+            "premium_courses": block_q.filter(models.Block.access_mode == "premium").count(),
+            "active_enrollments": enr_q.filter(models.CourseEnrollment.status == "active").count(),
+            "pending_enrollments": enr_q.filter(models.CourseEnrollment.status == "pending").count(),
         },
         "recent_attempts": [
             {
@@ -2542,6 +2975,125 @@ def admin_update_teacher_account(
     }
 
 
+def _serialize_branch(branch: models.Branch, db: Session) -> dict:
+    return {
+        "id": branch.id,
+        "name": branch.name,
+        "address": branch.address or "",
+        "phone": branch.phone or "",
+        "desc": branch.desc or "",
+        "is_active": bool(branch.is_active),
+        "is_default": branch.name == DEFAULT_BRANCH_NAME or branch.id == 1,
+        "created_at": branch.created_at.isoformat() if branch.created_at else None,
+        "counts": {
+            "teachers": db.query(models.TeacherAccount).filter(models.TeacherAccount.branch_id == branch.id).count(),
+            "groups": db.query(models.Group).filter(models.Group.branch_id == branch.id).count(),
+            "students": db.query(models.Student).filter(models.Student.branch_id == branch.id).count(),
+            "blocks": db.query(models.Block).filter(models.Block.branch_id == branch.id).count(),
+            "premium_courses": db.query(models.Block).filter(
+                models.Block.branch_id == branch.id,
+                models.Block.access_mode == "premium",
+            ).count(),
+        },
+    }
+
+
+@app.get("/api/admin/branches", dependencies=[Depends(require_admin)])
+def admin_list_branches(db: Session = Depends(get_db)):
+    if db.query(models.Branch).first() is None:
+        ensure_default_branch_and_backfill(db)
+    branches = db.query(models.Branch).order_by(models.Branch.id.asc()).all()
+    return [_serialize_branch(b, db) for b in branches]
+
+
+@app.post("/api/admin/branches", dependencies=[Depends(require_admin)])
+def admin_create_branch(
+    payload: schemas.BranchCreate,
+    db: Session = Depends(get_db),
+):
+    clean_name = payload.name.strip()
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=400, detail="Filial nomi kamida 2 ta belgidan iborat bo'lishi kerak")
+    existing = db.query(models.Branch).filter(models.Branch.name == clean_name).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Bu nomdagi filial allaqachon mavjud")
+
+    branch = models.Branch(
+        name=clean_name,
+        address=(payload.address.strip() or None) if payload.address else None,
+        phone=(payload.phone.strip() or None) if payload.phone else None,
+        desc=(payload.desc.strip() or None) if payload.desc else None,
+        is_active=bool(payload.is_active),
+        created_at=datetime.utcnow(),
+    )
+    db.add(branch)
+    db.commit()
+    db.refresh(branch)
+    return _serialize_branch(branch, db)
+
+
+@app.put("/api/admin/branches/{branch_id}", dependencies=[Depends(require_admin)])
+def admin_update_branch(
+    branch_id: int,
+    payload: schemas.BranchUpdate,
+    db: Session = Depends(get_db),
+):
+    branch = db.query(models.Branch).filter(models.Branch.id == branch_id).first()
+    if not branch:
+        raise HTTPException(status_code=404, detail="Filial topilmadi")
+
+    if payload.name is not None:
+        clean_name = payload.name.strip()
+        if len(clean_name) < 2:
+            raise HTTPException(status_code=400, detail="Filial nomi kamida 2 ta belgidan iborat bo'lishi kerak")
+        dup = (
+            db.query(models.Branch)
+            .filter(models.Branch.name == clean_name, models.Branch.id != branch_id)
+            .first()
+        )
+        if dup:
+            raise HTTPException(status_code=400, detail="Bu nomdagi filial allaqachon mavjud")
+        branch.name = clean_name
+
+    if payload.address is not None:
+        branch.address = payload.address.strip() or None
+    if payload.phone is not None:
+        branch.phone = payload.phone.strip() or None
+    if payload.desc is not None:
+        branch.desc = payload.desc.strip() or None
+    if payload.is_active is not None:
+        branch.is_active = bool(payload.is_active)
+
+    db.commit()
+    db.refresh(branch)
+    return _serialize_branch(branch, db)
+
+
+@app.delete("/api/admin/branches/{branch_id}", dependencies=[Depends(require_admin)])
+def admin_delete_branch(branch_id: int, db: Session = Depends(get_db)):
+    branch = db.query(models.Branch).filter(models.Branch.id == branch_id).first()
+    if not branch:
+        raise HTTPException(status_code=404, detail="Filial topilmadi")
+    if branch.name == DEFAULT_BRANCH_NAME or db.query(models.Branch).count() <= 1:
+        raise HTTPException(status_code=400, detail="Asosiy filialni o'chirib bo'lmaydi")
+
+    t_cnt = db.query(models.TeacherAccount).filter(models.TeacherAccount.branch_id == branch_id).count()
+    g_cnt = db.query(models.Group).filter(models.Group.branch_id == branch_id).count()
+    s_cnt = db.query(models.Student).filter(models.Student.branch_id == branch_id).count()
+    b_cnt = db.query(models.Block).filter(models.Block.branch_id == branch_id).count()
+    if t_cnt or g_cnt or s_cnt or b_cnt:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Ushbu filialda ma'lumotlar bor ({t_cnt} o'qituvchi, {g_cnt} guruh, "
+                f"{s_cnt} o'quvchi, {b_cnt} blok). Avval ularni boshqa filialga o'tkazing yoki o'chiring."
+            ),
+        )
+    db.delete(branch)
+    db.commit()
+    return {"message": "Filial o'chirildi", "id": branch_id}
+
+
 DEFAULT_TEACHER_AVATAR = "https://placehold.co/100x100/6366f1/ffffff?text=Teacher"
 
 
@@ -2555,25 +3107,37 @@ def _serialize_teacher(teacher: models.TeacherAccount) -> dict:
         "avatar_url": teacher.avatar_url or DEFAULT_TEACHER_AVATAR,
         "is_active": bool(teacher.is_active),
         "is_primary": bool(teacher.is_primary),
+        "branch_id": teacher.branch_id,
+        "branch_name": teacher.branch.name if teacher.branch else DEFAULT_BRANCH_NAME,
         "created_at": teacher.created_at.isoformat() if teacher.created_at else None,
     }
 
 
-@app.get("/api/admin/teachers", dependencies=[Depends(require_admin)])
-def admin_list_teachers(db: Session = Depends(get_db)):
+@app.get("/api/admin/teachers")
+def admin_list_teachers(
+    request: Request,
+    branch_id: Optional[int] = None,
+    admin: dict = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     if db.query(models.TeacherAccount).first() is None:
         seed_primary_teacher_from_settings(db)
+    effective_branch_id = _resolve_read_branch_id(admin, db, request, branch_id)
+    q = db.query(models.TeacherAccount)
+    if effective_branch_id is not None:
+        q = q.filter(models.TeacherAccount.branch_id == effective_branch_id)
     teachers = (
-        db.query(models.TeacherAccount)
-        .order_by(models.TeacherAccount.is_primary.desc(), models.TeacherAccount.id.asc())
+        q.order_by(models.TeacherAccount.is_primary.desc(), models.TeacherAccount.id.asc())
         .all()
     )
     return [_serialize_teacher(t) for t in teachers]
 
 
-@app.post("/api/admin/teachers", dependencies=[Depends(require_admin)])
+@app.post("/api/admin/teachers")
 def admin_create_teacher(
     payload: schemas.AdminTeacherCreate,
+    request: Request,
+    admin: dict = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     clean_name = payload.name.strip()
@@ -2589,6 +3153,8 @@ def admin_create_teacher(
     if len(clean_password) < 4:
         raise HTTPException(status_code=400, detail="Parol kamida 4 ta belgidan iborat bo'lishi kerak")
 
+    target_branch_id = _resolve_write_branch_id(admin, db, request, payload.branch_id)
+
     teacher = models.TeacherAccount(
         name=clean_name,
         username=clean_username,
@@ -2598,6 +3164,7 @@ def admin_create_teacher(
         avatar_url=(payload.avatar_url.strip() or DEFAULT_TEACHER_AVATAR) if payload.avatar_url else DEFAULT_TEACHER_AVATAR,
         is_active=bool(payload.is_active),
         is_primary=False,
+        branch_id=target_branch_id,
         created_at=datetime.utcnow(),
     )
     db.add(teacher)
@@ -2640,6 +3207,10 @@ def admin_update_teacher(
 
     if payload.avatar_url is not None:
         teacher.avatar_url = payload.avatar_url.strip() or DEFAULT_TEACHER_AVATAR
+
+    if payload.branch_id is not None:
+        _ensure_branch_exists(db, payload.branch_id)
+        teacher.branch_id = payload.branch_id
 
     if payload.is_active is not None:
         if teacher.is_primary and not payload.is_active:
@@ -2762,6 +3333,8 @@ def _serialize_enrollment(e: models.CourseEnrollment, include_student: bool = Tr
         "block_id": e.block_id,
         "block_title": block.title if block else "O'chirilgan kurs",
         "block_category": block.category if block else "",
+        "branch_id": block.branch_id if block else None,
+        "branch_name": (block.branch.name if block.branch else DEFAULT_BRANCH_NAME) if block else None,
         "price_paid": e.price_paid or 0,
         "target_card_number": e.target_card_number or "",
         "payer_card_last4": e.payer_card_last4 or "",
@@ -2793,11 +3366,15 @@ def get_student_premium_courses(
     student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
     if not student:
         raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+    caller_branch_id = _resolve_caller_branch_id(current_user, db)
 
     settings = db.query(models.Settings).first()
     premium_blocks = (
         db.query(models.Block)
-        .filter(models.Block.access_mode == "premium")
+        .filter(
+            models.Block.access_mode == "premium",
+            models.Block.branch_id == caller_branch_id,
+        )
         .order_by(models.Block.id.desc())
         .all()
     )
@@ -2854,10 +3431,13 @@ def purchase_premium_course(
     student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
     if not student:
         raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+    caller_branch_id = _resolve_caller_branch_id(current_user, db)
 
     block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not block:
         raise HTTPException(status_code=404, detail="Kurs topilmadi")
+    if block.branch_id != caller_branch_id:
+        raise HTTPException(status_code=403, detail="Boshqa filial kursini sotib olish taqiqlangan")
     if block.access_mode != "premium" or (block.price_uzs or 0) <= 0:
         raise HTTPException(status_code=400, detail="Ushbu blok pulli premium kurs emas")
     if student.group and block in student.group.blocks:
@@ -2935,20 +3515,26 @@ def purchase_premium_course(
     }
 
 
-@app.get("/api/teacher/premium/overview", dependencies=[Depends(require_teacher)])
-def get_teacher_premium_overview(db: Session = Depends(get_db)):
+@app.get("/api/teacher/premium/overview")
+def get_teacher_premium_overview(
+    request: Request,
+    branch_id: Optional[int] = None,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    effective_branch_id = _resolve_read_branch_id(current_user, db, request, branch_id)
     settings = db.query(models.Settings).first()
-    premium_blocks = (
-        db.query(models.Block)
-        .filter(models.Block.access_mode == "premium")
-        .order_by(models.Block.id.desc())
-        .all()
-    )
-    enrollments = (
-        db.query(models.CourseEnrollment)
-        .order_by(models.CourseEnrollment.updated_at.desc(), models.CourseEnrollment.id.desc())
-        .all()
-    )
+    prem_q = db.query(models.Block).filter(models.Block.access_mode == "premium")
+    enr_q = db.query(models.CourseEnrollment).join(models.Block, models.CourseEnrollment.block_id == models.Block.id)
+    stu_q = db.query(models.Student)
+
+    if effective_branch_id is not None:
+        prem_q = prem_q.filter(models.Block.branch_id == effective_branch_id)
+        enr_q = enr_q.filter(models.Block.branch_id == effective_branch_id)
+        stu_q = stu_q.filter(models.Student.branch_id == effective_branch_id)
+
+    premium_blocks = prem_q.order_by(models.Block.id.desc()).all()
+    enrollments = enr_q.order_by(models.CourseEnrollment.updated_at.desc(), models.CourseEnrollment.id.desc()).all()
 
     stats_by_block: Dict[int, Dict[str, int]] = {}
     for enr in enrollments:
@@ -2978,12 +3564,14 @@ def get_teacher_premium_overview(db: Session = Depends(get_db)):
             "effective_card_number": effective_card,
             "effective_card_holder": effective_holder,
             "auto_unlock": False,
+            "branch_id": block.branch_id,
+            "branch_name": block.branch.name if block.branch else DEFAULT_BRANCH_NAME,
             "enrolled_count": stat["active"],
             "pending_count": stat["pending"],
             "revenue_uzs": stat["revenue"],
         })
 
-    students = db.query(models.Student).order_by(models.Student.name.asc()).all()
+    students = stu_q.order_by(models.Student.name.asc()).all()
     return {
         "default_card_number": (settings.default_card_number or "") if settings else "",
         "default_card_holder": (settings.default_card_holder or "") if settings else "",
@@ -2995,6 +3583,8 @@ def get_teacher_premium_overview(db: Session = Depends(get_db)):
                 "name": s.name,
                 "username": s.username,
                 "group_name": s.group.name if s.group else "Guruhsiz",
+                "branch_id": s.branch_id,
+                "branch_name": s.branch.name if s.branch else DEFAULT_BRANCH_NAME,
             }
             for s in students
         ],
@@ -3031,6 +3621,7 @@ def update_premium_course_card(
     block = db.query(models.Block).filter(models.Block.id == block_id).first()
     if not block:
         raise HTTPException(status_code=404, detail="Kurs topilmadi")
+    _ensure_same_branch(block.branch_id, current_user, db)
 
     next_mode = payload.access_mode if payload.access_mode is not None else (block.access_mode or "premium")
     next_price = payload.price_uzs if payload.price_uzs is not None else block.price_uzs
@@ -3071,6 +3662,8 @@ def grant_manual_enrollment(
     block = db.query(models.Block).filter(models.Block.id == payload.block_id).first()
     if not block:
         raise HTTPException(status_code=404, detail="Kurs bloki topilmadi")
+    if student.branch_id != block.branch_id:
+        raise HTTPException(status_code=400, detail="O'quvchi va kurs turli filiallarga tegishli")
 
     now = datetime.utcnow()
     existing = (

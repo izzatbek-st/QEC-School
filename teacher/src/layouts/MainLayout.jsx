@@ -4,9 +4,11 @@ import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
 import AIChatWidget from '../components/AIChatWidget';
 import { IS_ADMIN_PANEL } from '../config/panelMode';
+import { useBranch } from '../context/branchStore';
 
 const MainLayout = ({ onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { selectedBranchId } = useBranch();
 
   const toggleSidebar = () => {
     setIsSidebarOpen(prev => !prev);
@@ -38,7 +40,7 @@ const MainLayout = ({ onLogout }) => {
         <Header toggleSidebar={toggleSidebar} />
         
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-gray-900 p-4 md:p-6 transition-colors duration-200 relative">
-          <Outlet />
+          <Outlet key={IS_ADMIN_PANEL ? (selectedBranchId || 'all') : 'teacher'} />
         </main>
       </div>
       <AIChatWidget role={IS_ADMIN_PANEL ? 'admin' : 'teacher'} />

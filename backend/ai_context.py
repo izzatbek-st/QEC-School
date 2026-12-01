@@ -153,15 +153,27 @@ def build_platform_knowledge_context(
     block_id: Optional[int] = None,
     page_context: Optional[str] = None,
     user_query: str = "",
+    branch_id: Optional[int] = None,
 ) -> str:
     """
     Build a concise, role-authorized summary of QEC-School topic blocks and unlocked lesson content.
+    Strictly isolated per branch for teachers and students.
     """
     role = current_user.get("role")
     user_id = current_user.get("sub")
 
-    if role in {"teacher", "admin"}:
-        blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
+    if role == "admin":
+        q = db.query(models.Block)
+        if branch_id is not None:
+            q = q.filter(models.Block.branch_id == branch_id)
+        blocks = q.order_by(models.Block.id.asc()).all()
+    elif role == "teacher":
+        teacher = db.query(models.TeacherAccount).filter(models.TeacherAccount.id == user_id).first()
+        t_branch_id = teacher.branch_id if teacher else branch_id
+        q = db.query(models.Block)
+        if t_branch_id is not None:
+            q = q.filter(models.Block.branch_id == t_branch_id)
+        blocks = q.order_by(models.Block.id.asc()).all()
     else:
         student = db.query(models.Student).filter(models.Student.id == user_id).first()
         group_ids = {b.id for b in student.group.blocks} if (student and student.group) else set()
@@ -174,7 +186,10 @@ def build_platform_knowledge_context(
             )
             .all()
         }
-        all_blocks = db.query(models.Block).order_by(models.Block.id.asc()).all()
+        q = db.query(models.Block)
+        if student and student.branch_id is not None:
+            q = q.filter(models.Block.branch_id == student.branch_id)
+        all_blocks = q.order_by(models.Block.id.asc()).all()
         blocks = [
             b
             for b in all_blocks

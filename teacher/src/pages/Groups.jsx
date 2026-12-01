@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
+import { useBranch } from '../context/branchStore';
 
 const Groups = () => {
+  const { branches, selectedBranchId } = useBranch();
   const [activeGroup, setActiveGroup] = useState(null);
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [isAddStudentModalOpen, setIsAddStudentModalOpen] = useState(false);
@@ -44,13 +47,20 @@ const Groups = () => {
     e.preventDefault();
     const name = e.target.elements.name.value.trim();
     const desc = e.target.elements.desc.value.trim();
+    const branchRaw = e.target.elements.branch_id?.value;
     if (!name) return;
+
+    const payload = {
+      name,
+      desc,
+      ...(IS_ADMIN_PANEL && branchRaw ? { branch_id: Number(branchRaw) } : {}),
+    };
 
     setIsSavingGroup(true);
     apiFetch(`${API_URL}/groups`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, desc })
+      body: JSON.stringify(payload)
     })
     .then(async res => {
       const data = await res.json();
@@ -74,13 +84,20 @@ const Groups = () => {
     if (!editingGroup) return;
     const name = e.target.elements.name.value.trim();
     const desc = e.target.elements.desc.value.trim();
+    const branchRaw = e.target.elements.branch_id?.value;
     if (!name) return;
+
+    const payload = {
+      name,
+      desc,
+      ...(IS_ADMIN_PANEL && branchRaw ? { branch_id: Number(branchRaw) } : {}),
+    };
 
     setIsSavingGroup(true);
     apiFetch(`${API_URL}/groups/${editingGroup.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, desc })
+      body: JSON.stringify(payload)
     })
     .then(async res => {
       const data = await res.json();
@@ -88,7 +105,7 @@ const Groups = () => {
       return data;
     })
     .then(data => {
-      const updatedGroups = groups.map(g => g.id === data.id ? { ...g, name: data.name, desc: data.desc } : g);
+      const updatedGroups = groups.map(g => g.id === data.id ? { ...g, name: data.name, desc: data.desc, branch_id: data.branch_id, branch_name: data.branch_name } : g);
       setGroups(updatedGroups);
       if (activeGroup && activeGroup.id === data.id) {
         setActiveGroup({ ...activeGroup, name: data.name, desc: data.desc });
@@ -275,7 +292,13 @@ const Groups = () => {
                   </button>
                 </div>
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 line-clamp-2">{group.desc || "Ta'rif kiritilmagan."}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">{group.desc || "Ta'rif kiritilmagan."}</p>
+              {IS_ADMIN_PANEL && group.branch_name && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 mb-3">
+                  <i className="fa-solid fa-building text-[9px]"></i>
+                  {group.branch_name}
+                </span>
+              )}
             </div>
             
             <div className="pt-4 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-sm">
@@ -460,6 +483,21 @@ const Groups = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Guruh nomi <span className="text-red-500">*</span></label>
                 <input type="text" name="name" placeholder="Masalan: Frontend FE-22" className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
               </div>
+              {IS_ADMIN_PANEL && branches.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filial <span className="text-red-500">*</span></label>
+                  <select
+                    name="branch_id"
+                    defaultValue={selectedBranchId || (branches[0] ? String(branches[0].id) : '')}
+                    className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Guruh haqida qisqacha</label>
                 <textarea name="desc" rows="3" placeholder="Guruh ta'rifi..." className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
@@ -496,6 +534,21 @@ const Groups = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Guruh nomi <span className="text-red-500">*</span></label>
                 <input type="text" name="name" defaultValue={editingGroup.name} placeholder="Guruh nomi" className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
               </div>
+              {IS_ADMIN_PANEL && branches.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filial <span className="text-red-500">*</span></label>
+                  <select
+                    name="branch_id"
+                    defaultValue={editingGroup.branch_id ? String(editingGroup.branch_id) : (branches[0] ? String(branches[0].id) : '')}
+                    className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Guruh haqida qisqacha</label>
                 <textarea name="desc" rows="3" defaultValue={editingGroup.desc || ''} placeholder="Guruh ta'rifi..." className="w-full px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>

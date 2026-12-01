@@ -11,9 +11,11 @@ import Settings from './pages/Settings';
 import Login from './pages/Login';
 import BlockDetails from './pages/BlockDetails';
 import AdminOverview from './pages/AdminOverview';
+import AdminBranches from './pages/AdminBranches';
 import AdminTeachers from './pages/AdminTeachers';
 import AdminSystem from './pages/AdminSystem';
 import { IS_ADMIN_PANEL, AUTH_STORAGE_KEY, EXPECTED_ROLE } from './config/panelMode';
+import { BranchProvider } from './context/BranchContext';
 
 import ErrorBoundary from './components/ErrorBoundary';
 import AccessibilityModal from './components/AccessibilityModal';
@@ -73,8 +75,9 @@ function App() {
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={handleLogin} />} />
         
-        <Route path="/" element={<ProtectedRoute user={user}><MainLayout onLogout={handleLogout} /></ProtectedRoute>}>
+        <Route path="/" element={<ProtectedRoute user={user}><BranchProvider><MainLayout onLogout={handleLogout} /></BranchProvider></ProtectedRoute>}>
           <Route index element={IS_ADMIN_PANEL ? <AdminOverview /> : <Home />} />
+          <Route path="branches" element={IS_ADMIN_PANEL ? <AdminBranches /> : <Navigate to="/" replace />} />
           <Route path="database" element={<Database />} />
           <Route path="database/blocks/:id" element={<BlockDetails />} />
           <Route path="groups" element={<Groups />} />

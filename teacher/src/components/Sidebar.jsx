@@ -16,6 +16,7 @@ const TEACHER_LINKS = [
 
 const ADMIN_LINKS = [
   { to: '/', end: true, icon: 'fa-shield-halved', label: 'Boshqaruv' },
+  { to: '/branches', icon: 'fa-building', label: 'Filiallar' },
   { to: '/teachers', icon: 'fa-chalkboard-user', label: "O'qituvchilar" },
   { to: '/database', icon: 'fa-database', label: 'Mavzu bloklari' },
   { to: '/premium', icon: 'fa-crown', label: 'Premium kurslar' },
@@ -27,11 +28,20 @@ const ADMIN_LINKS = [
 ];
 
 const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
+  const storedAuth = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  })();
+
   const [profile, setProfile] = useState({
-    name: IS_ADMIN_PANEL ? 'Izzatbek' : "Jasur O'qituvchi",
+    name: IS_ADMIN_PANEL ? 'Izzatbek' : (storedAuth?.name || "Jasur O'qituvchi"),
     logo_url: defaultLogo,
-    avatar_url: 'https://placehold.co/100x100/6366f1/ffffff?text=Teacher',
-    username: IS_ADMIN_PANEL ? 'izzatbek' : 'admin',
+    avatar_url: storedAuth?.avatar_url || 'https://placehold.co/100x100/6366f1/ffffff?text=Teacher',
+    username: IS_ADMIN_PANEL ? 'izzatbek' : (storedAuth?.username || 'admin'),
+    branch_name: storedAuth?.branch_name || '',
   });
 
   useEffect(() => {
@@ -187,7 +197,9 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
           <div className="min-w-0">
             <h4 className="text-sm font-semibold text-white truncate">{profile.name}</h4>
             <p className={`text-xs truncate ${IS_ADMIN_PANEL ? 'text-amber-300' : 'text-indigo-300'}`}>
-              {IS_ADMIN_PANEL ? `@${profile.username || 'izzatbek'}` : "O'qituvchi"}
+              {IS_ADMIN_PANEL
+                ? `@${profile.username || 'izzatbek'}`
+                : (profile.branch_name || "O'qituvchi")}
             </p>
           </div>
         </div>

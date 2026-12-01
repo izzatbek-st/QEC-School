@@ -127,6 +127,13 @@ const AdminOverview = () => {
       color: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
       to: '/teachers',
     },
+    {
+      label: 'Filiallar',
+      value: counts.branches ?? 1,
+      icon: 'fa-building',
+      color: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
+      to: '/branches',
+    },
   ];
 
   return (
@@ -181,6 +188,9 @@ const AdminOverview = () => {
         </div>
 
         <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap gap-2">
+          <Link to="/branches" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
+            <i className="fa-solid fa-building mr-1.5 text-cyan-300"></i>Filiallar ({counts.branches ?? 1})
+          </Link>
           <Link to="/teachers" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
             <i className="fa-solid fa-chalkboard-user mr-1.5 text-violet-300"></i>O&apos;qituvchilar ({counts.teachers ?? 1})
           </Link>

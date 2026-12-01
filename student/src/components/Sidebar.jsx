@@ -3,6 +3,15 @@ import { NavLink } from 'react-router-dom';
 import logoImg from '../assets/logo_qec_school.webp';
 
 const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
+  const branchName = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('student_user') || '{}');
+      return saved?.branch_name || '';
+    } catch {
+      return '';
+    }
+  })();
+
   return (
     <aside 
       className={`bg-indigo-900 dark:bg-gray-950 text-white w-64 max-w-[82vw] md:max-w-[272px] fixed inset-y-0 left-0 transform ${
@@ -17,9 +26,11 @@ const Sidebar = ({ isOpen, closeSidebar, onLogout }) => {
               alt="QEC-School" 
               className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 shadow-sm border border-indigo-400/40" 
             />
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <span className="text-xl font-bold tracking-wide">QEC-School</span>
-              <span className="text-[10px] text-indigo-300 uppercase tracking-wider">O'quvchi Paneli</span>
+              <span className="text-[10px] text-indigo-300 uppercase tracking-wider truncate">
+                {branchName || "O'quvchi Paneli"}
+              </span>
             </div>
           </div>
           <button 

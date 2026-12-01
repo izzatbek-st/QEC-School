@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ADMIN_API_URL, apiFetch } from '../api';
+import { useBranch } from '../context/branchStore';
 
 const EMPTY_FORM = {
   name: '',
@@ -9,11 +10,13 @@ const EMPTY_FORM = {
   avatar_url: '',
   password: '',
   is_active: true,
+  branch_id: '',
 };
 
 const DEFAULT_AVATAR = 'https://placehold.co/100x100/6366f1/ffffff?text=Teacher';
 
 const AdminTeachers = () => {
+  const { branches, selectedBranchId } = useBranch();
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,7 +79,8 @@ const AdminTeachers = () => {
 
   const openCreateModal = () => {
     setEditingTeacher(null);
-    setForm(EMPTY_FORM);
+    const defaultBranchId = selectedBranchId || (branches[0] ? String(branches[0].id) : '');
+    setForm({ ...EMPTY_FORM, branch_id: defaultBranchId });
     setModalError('');
     setIsModalOpen(true);
   };
@@ -91,6 +95,7 @@ const AdminTeachers = () => {
       avatar_url: teacher.avatar_url || '',
       password: '',
       is_active: Boolean(teacher.is_active),
+      branch_id: teacher.branch_id ? String(teacher.branch_id) : (selectedBranchId || (branches[0] ? String(branches[0].id) : '')),
     });
     setModalError('');
     setIsModalOpen(true);
@@ -146,6 +151,7 @@ const AdminTeachers = () => {
             specialty: form.specialty.trim() || "O'qituvchi",
             avatar_url: form.avatar_url.trim(),
             is_active: editingTeacher.is_primary ? true : Boolean(form.is_active),
+            ...(form.branch_id ? { branch_id: Number(form.branch_id) } : {}),
             ...(cleanPassword ? { new_password: cleanPassword } : {}),
           }
         : {
@@ -156,6 +162,7 @@ const AdminTeachers = () => {
             avatar_url: form.avatar_url.trim() || null,
             password: cleanPassword,
             is_active: Boolean(form.is_active),
+            ...(form.branch_id ? { branch_id: Number(form.branch_id) } : {}),
           };
 
       const res = await apiFetch(url, {
@@ -419,6 +426,7 @@ const AdminTeachers = () => {
               <thead>
                 <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   <th className="py-3.5 px-5">O&apos;qituvchi</th>
+                  <th className="py-3.5 px-4">Filial</th>
                   <th className="py-3.5 px-4">Kirish logini &amp; Email</th>
                   <th className="py-3.5 px-4">Mutaxassislik</th>
                   <th className="py-3.5 px-4">Holati</th>
@@ -450,6 +458,12 @@ const AdminTeachers = () => {
                             </div>
                           </div>
                         </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-50 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300">
+                          <i className="fa-solid fa-building text-[10px]"></i>
+                          {teacher.branch_name || 'Kokand IT Academy'}
+                        </span>
                       </td>
                       <td className="py-3.5 px-4">
                         <code className="text-xs bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded font-semibold">
@@ -570,6 +584,10 @@ const AdminTeachers = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300 font-semibold">
+                      <i className="fa-solid fa-building text-[10px]"></i>
+                      {teacher.branch_name || 'Kokand IT Academy'}
+                    </span>
                     <code className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded font-semibold">
                       @{teacher.username}
                     </code>
@@ -727,6 +745,24 @@ const AdminTeachers = () => {
                     className="w-full px-3.5 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Filial *
+                </label>
+                <select
+                  value={form.branch_id}
+                  onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+                  required
+                  className="w-full px-3.5 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

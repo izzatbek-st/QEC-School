@@ -11,6 +11,18 @@ block_group_association = Table(
     Column('group_id', Integer, ForeignKey('groups.id'))
 )
 
+class Branch(Base):
+    __tablename__ = "branches"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    address = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    desc = Column(String, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class Settings(Base):
     __tablename__ = "settings"
     id = Column(Integer, primary_key=True, index=True)
@@ -37,9 +49,15 @@ class Block(Base):
     payment_card_number = Column(String, nullable=True)
     payment_card_holder = Column(String, nullable=True)
     auto_unlock = Column(Boolean, nullable=False, default=False)
-    
+    branch_id = Column(Integer, ForeignKey("branches.id"), nullable=True, index=True)
+
+    branch = relationship("Branch")
     topics_list = relationship("Topic", back_populates="block", cascade="all, delete-orphan")
     groups = relationship("Group", secondary=block_group_association, back_populates="blocks")
+
+    @property
+    def branch_name(self):
+        return self.branch.name if self.branch else None
 
 class Topic(Base):
     __tablename__ = "topics"
@@ -61,9 +79,15 @@ class Group(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, index=True)
     desc = Column(String)
-    
+    branch_id = Column(Integer, ForeignKey("branches.id"), nullable=True, index=True)
+
+    branch = relationship("Branch")
     students = relationship("Student", back_populates="group")
     blocks = relationship("Block", secondary=block_group_association, back_populates="groups")
+
+    @property
+    def branch_name(self):
+        return self.branch.name if self.branch else None
 
 class Student(Base):
     __tablename__ = "students"
@@ -75,8 +99,14 @@ class Student(Base):
     color = Column(String, default="bg-indigo-100 text-indigo-600")
     group_id = Column(Integer, ForeignKey("groups.id"))
     score = Column(Integer, default=0)
+    branch_id = Column(Integer, ForeignKey("branches.id"), nullable=True, index=True)
 
+    branch = relationship("Branch")
     group = relationship("Group", back_populates="students")
+
+    @property
+    def branch_name(self):
+        return self.branch.name if self.branch else None
 
 
 class QuizAttempt(Base):
@@ -155,7 +185,14 @@ class TeacherAccount(Base):
     )
     is_active = Column(Boolean, nullable=False, default=True)
     is_primary = Column(Boolean, nullable=False, default=False)
+    branch_id = Column(Integer, ForeignKey("branches.id"), nullable=True, index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    branch = relationship("Branch")
+
+    @property
+    def branch_name(self):
+        return self.branch.name if self.branch else None
 
 
 class AdminAccount(Base):

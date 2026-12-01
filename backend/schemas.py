@@ -67,10 +67,13 @@ class StudentUpdate(BaseModel):
     username: Optional[str] = None
     password: Optional[str] = None
     group_id: Optional[int] = None
+    branch_id: Optional[int] = None
 
 class Student(StudentBase):
     id: int
     group_id: int
+    branch_id: Optional[int] = None
+    branch_name: Optional[str] = None
     class Config:
         from_attributes = True
 
@@ -78,8 +81,28 @@ class StudentDetail(StudentBase):
     id: int
     group_id: int
     group_name: Optional[str] = None
+    branch_id: Optional[int] = None
+    branch_name: Optional[str] = None
     class Config:
         from_attributes = True
+
+# --- Branch ---
+class BranchBase(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    address: Optional[str] = Field(default=None, max_length=250)
+    phone: Optional[str] = Field(default=None, max_length=60)
+    desc: Optional[str] = Field(default=None, max_length=500)
+    is_active: bool = True
+
+class BranchCreate(BranchBase):
+    pass
+
+class BranchUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    address: Optional[str] = Field(default=None, max_length=250)
+    phone: Optional[str] = Field(default=None, max_length=60)
+    desc: Optional[str] = Field(default=None, max_length=500)
+    is_active: Optional[bool] = None
 
 # --- Group ---
 class GroupBase(BaseModel):
@@ -87,14 +110,17 @@ class GroupBase(BaseModel):
     desc: str
 
 class GroupCreate(GroupBase):
-    pass
+    branch_id: Optional[int] = None
 
 class GroupUpdate(BaseModel):
     name: Optional[str] = None
     desc: Optional[str] = None
+    branch_id: Optional[int] = None
 
 class Group(GroupBase):
     id: int
+    branch_id: Optional[int] = None
+    branch_name: Optional[str] = None
     students: List[Student] = []
     class Config:
         from_attributes = True
@@ -112,6 +138,7 @@ class BlockBase(BaseModel):
     payment_card_number: Optional[str] = Field(default=None, max_length=60)
     payment_card_holder: Optional[str] = Field(default=None, max_length=120)
     auto_unlock: Optional[bool] = False
+    branch_id: Optional[int] = None
 
 class TopicBase(BaseModel):
     title: str
@@ -157,9 +184,11 @@ class BlockUpdate(BaseModel):
     payment_card_number: Optional[str] = Field(default=None, max_length=60)
     payment_card_holder: Optional[str] = Field(default=None, max_length=120)
     auto_unlock: Optional[bool] = None
+    branch_id: Optional[int] = None
 
 class Block(BlockBase):
     id: int
+    branch_name: Optional[str] = None
     groups: List[Group] = []
     topics_list: List[Topic] = []
     class Config:
@@ -223,6 +252,7 @@ class AdminTeacherCreate(BaseModel):
     specialty: str = Field(default="O'qituvchi", max_length=120)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
     is_active: bool = True
+    branch_id: Optional[int] = None
 
 
 class AdminTeacherPatch(BaseModel):
@@ -233,5 +263,6 @@ class AdminTeacherPatch(BaseModel):
     avatar_url: Optional[str] = Field(default=None, max_length=500)
     new_password: Optional[str] = Field(default=None, min_length=4, max_length=128)
     is_active: Optional[bool] = None
+    branch_id: Optional[int] = None
 
 

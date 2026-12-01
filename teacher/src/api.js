@@ -1,4 +1,5 @@
-import { AUTH_STORAGE_KEY, PANEL_BASENAME } from './config/panelMode';
+import { AUTH_STORAGE_KEY, IS_ADMIN_PANEL, PANEL_BASENAME } from './config/panelMode';
+import { BRANCH_STORAGE_KEY } from './context/branchStore';
 
 export const API_BASE_URL = `${import.meta.env.VITE_API_URL || '/api'}`.replace(/\/$/, '');
 export const API_URL = `${API_BASE_URL}/teacher`;
@@ -13,6 +14,12 @@ export const apiFetch = (url, options = {}) => {
             if (token) headers.set('Authorization', `Bearer ${token}`);
         } catch {
             localStorage.removeItem(AUTH_STORAGE_KEY);
+        }
+    }
+    if (IS_ADMIN_PANEL && !headers.has('X-Branch-Id')) {
+        const selectedBranch = localStorage.getItem(BRANCH_STORAGE_KEY);
+        if (selectedBranch) {
+            headers.set('X-Branch-Id', selectedBranch);
         }
     }
     return fetch(url, { ...options, headers }).then((response) => {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
 
 const Students = () => {
   const [students, setStudents] = useState([]);
@@ -327,6 +328,14 @@ const Students = () => {
                         <i className="fa-solid fa-users text-[10px] mr-1.5 opacity-70"></i>
                         {st.group_name || 'Guruhsiz'}
                       </span>
+                      {IS_ADMIN_PANEL && st.branch_name && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 px-2 py-0.5 rounded">
+                            <i className="fa-solid fa-building text-[9px]"></i>
+                            {st.branch_name}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <span className="inline-flex items-center font-bold text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-1 rounded-lg">
@@ -414,7 +423,9 @@ const Students = () => {
                 >
                   <option value="">Guruhni tanlang...</option>
                   {groups.map(g => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
+                    <option key={g.id} value={g.id}>
+                      {IS_ADMIN_PANEL && g.branch_name ? `${g.name} (${g.branch_name})` : g.name}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -512,7 +523,9 @@ const Students = () => {
                   required
                 >
                   {groups.map(g => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
+                    <option key={g.id} value={g.id}>
+                      {IS_ADMIN_PANEL && g.branch_name ? `${g.name} (${g.branch_name})` : g.name}
+                    </option>
                   ))}
                 </select>
               </div>

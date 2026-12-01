@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { API_URL, apiFetch } from '../api';
+import { IS_ADMIN_PANEL } from '../config/panelMode';
+import { useBranch } from '../context/branchStore';
 
 const BADGE_THEMES = [
   { label: 'Moviy', class: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300' },
@@ -13,6 +15,7 @@ const BADGE_THEMES = [
 ];
 
 const Database = () => {
+  const { branches, selectedBranchId } = useBranch();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -29,6 +32,7 @@ const Database = () => {
     badge: '',
     access_mode: 'groups',
     price_uzs: '',
+    branch_id: '',
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -80,6 +84,7 @@ const Database = () => {
 
   const openCreateModal = () => {
     setEditingBlock(null);
+    const defaultBranchId = selectedBranchId || (branches[0] ? String(branches[0].id) : '');
     setFormData({
       title: '',
       category: '',
@@ -87,6 +92,7 @@ const Database = () => {
       badge: '',
       access_mode: 'groups',
       price_uzs: '',
+      branch_id: defaultBranchId,
     });
     setSelectedBadgeClass(BADGE_THEMES[0].class);
     setSelectedGroupIds([]);
@@ -103,6 +109,7 @@ const Database = () => {
       badge: block.badge || block.category || '',
       access_mode: block.access_mode || 'groups',
       price_uzs: block.price_uzs ? String(block.price_uzs) : '',
+      branch_id: block.branch_id ? String(block.branch_id) : (selectedBranchId || (branches[0] ? String(branches[0].id) : '')),
     });
     setSelectedBadgeClass(block.badge_class || BADGE_THEMES[0].class);
     setSelectedGroupIds((block.groups || []).map(g => g.id));
@@ -116,11 +123,15 @@ const Database = () => {
     );
   };
 
+  const modalAvailableGroups = availableGroups.filter(
+    (g) => !IS_ADMIN_PANEL || !formData.branch_id || String(g.branch_id) === String(formData.branch_id)
+  );
+
   const handleSelectAllGroups = () => {
-    if (selectedGroupIds.length === availableGroups.length) {
+    if (selectedGroupIds.length === modalAvailableGroups.length) {
       setSelectedGroupIds([]);
     } else {
-      setSelectedGroupIds(availableGroups.map(g => g.id));
+      setSelectedGroupIds(modalAvailableGroups.map(g => g.id));
     }
   };
 
@@ -151,6 +162,7 @@ const Database = () => {
       topics: editingBlock ? editingBlock.topics : 0,
       access_mode: formData.access_mode,
       price_uzs: parsedPrice,
+      ...(IS_ADMIN_PANEL && formData.branch_id ? { branch_id: Number(formData.branch_id) } : {}),
     };
 
     try {
@@ -260,6 +272,12 @@ const Database = () => {
                   {block.access_mode === 'free_all' && (
                     <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                       Barchaga bepul
+                    </span>
+                  )}
+                  {IS_ADMIN_PANEL && block.branch_name && (
+                    <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
+                      <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                      {block.branch_name}
                     </span>
                   )}
                 </div>
@@ -449,6 +467,33 @@ const Database = () => {
                 ></textarea>
               </div>
 
+              {IS_ADMIN_PANEL && branches.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Filial <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.branch_id}
+                    onChange={(e) => {
+                      const nextBranchId = e.target.value;
+                      setFormData({ ...formData, branch_id: nextBranchId });
+                      setSelectedGroupIds((prev) =>
+                        prev.filter((gid) => {
+                          const grp = availableGroups.find((g) => g.id === gid);
+                          return grp && String(grp.branch_id) === String(nextBranchId);
+                        })
+                      );
+                    }}
+                    className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                   Kirish turi va narxi
@@ -525,19 +570,19 @@ const Database = () => {
                       ? "Qo'shimcha: bepul kiradigan guruhlar (ixtiyoriy)"
                       : 'Qaysi guruhlarga ruxsat etiladi?'}
                   </label>
-                  {availableGroups.length > 0 && (
+                  {modalAvailableGroups.length > 0 && (
                     <button 
                       type="button" 
                       onClick={handleSelectAllGroups} 
                       className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
-                      {selectedGroupIds.length === availableGroups.length ? "Barchasini bekor qilish" : "Barchasini tanlash"}
+                      {selectedGroupIds.length === modalAvailableGroups.length ? "Barchasini bekor qilish" : "Barchasini tanlash"}
                     </button>
                   )}
                 </div>
                 
                 <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1 border border-gray-100 dark:border-gray-700 rounded-xl p-2 bg-gray-50/50 dark:bg-gray-750">
-                  {availableGroups.map(group => (
+                  {modalAvailableGroups.map(group => (
                     <label key={group.id} className="flex items-center space-x-2.5 cursor-pointer p-1.5 hover:bg-white dark:hover:bg-gray-700 rounded-lg transition">
                       <input 
                         type="checkbox" 
@@ -549,8 +594,8 @@ const Database = () => {
                       <span className="text-xs text-gray-400">({(group.students || []).length} ta o'quvchi)</span>
                     </label>
                   ))}
-                  {availableGroups.length === 0 && (
-                    <p className="text-xs text-gray-500 p-2">Hozircha guruhlar yo'q. "Guruhlarim" sahifasida guruh yarating.</p>
+                  {modalAvailableGroups.length === 0 && (
+                    <p className="text-xs text-gray-500 p-2">Ushbu filialda hozircha guruhlar yo'q.</p>
                   )}
                 </div>
               </div>
