@@ -5,17 +5,23 @@ import { ThemeContext } from '../context/ThemeContext';
 function createFlake(width, height, randomY = false) {
   const depth = Math.random(); // 0 = far/tiny, 1 = near/bigger
   const radius = 0.75 + depth * 2.15;
+  const terminalSpeed = 18 + depth * 46 + Math.random() * 10;
   return {
     x: Math.random() * width,
     y: randomY ? Math.random() * height : -radius - Math.random() * 40,
     radius,
-    speedY: 16 + depth * 36 + Math.random() * 12,
-    driftX: (Math.random() - 0.5) * 14,
+    vx: (Math.random() - 0.5) * 8,
+    vy: terminalSpeed * (0.35 + Math.random() * 0.35),
+    terminalSpeed,
+    driftX: (Math.random() - 0.5) * 10,
     swayAmp: 6 + depth * 18,
     swaySpeed: 0.4 + Math.random() * 0.9,
     phase: Math.random() * Math.PI * 2,
     opacity: 0.28 + depth * 0.62,
     depth,
+    angle: Math.random() * Math.PI * 2,
+    angularVelocity: (Math.random() - 0.5) * 1.2,
+    crystal: depth > 0.62 && Math.random() > 0.72,
   };
 }
 
@@ -46,6 +52,7 @@ const SnowEffect = () => {
     let lastTime = performance.now();
     let elapsed = 0;
     let paused = document.hidden;
+    const pointer = { x: 0, y: 0, vx: 0, vy: 0, active: false, lastX: 0, lastY: 0, lastTime: 0 };
 
     const calcFlakeCount = (w, h) => {
       const area = w * h;
@@ -121,6 +128,24 @@ const SnowEffect = () => {
           ctx.arc(drawX, drawY, f.radius * 0.82, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        if (f.crystal && f.radius > 1.8) {
+          ctx.save();
+          ctx.translate(drawX, drawY);
+          ctx.rotate(f.angle);
+          ctx.strokeStyle = isDark
+            ? `rgba(238, 246, 255, ${f.opacity * 0.62})`
+            : `rgba(133, 168, 205, ${f.opacity * 0.5})`;
+          ctx.lineWidth = 0.55;
+          ctx.beginPath();
+          for (let arm = 0; arm < 6; arm += 1) {
+            const angle = (arm * Math.PI) / 3;
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(angle) * f.radius * 1.7, Math.sin(angle) * f.radius * 1.7);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     };
 
@@ -130,12 +155,44 @@ const SnowEffect = () => {
       lastTime = now;
       elapsed += dt;
 
-      const wind = Math.sin(elapsed * 0.18) * 9 + 5;
+      const gust = Math.sin(elapsed * 0.18) * 7 + Math.sin(elapsed * 0.57) * 3;
+      pointer.vx *= Math.exp(-4.5 * dt);
+      pointer.vy *= Math.exp(-4.5 * dt);
 
       for (let i = 0; i < flakes.length; i += 1) {
         const f = flakes[i];
-        f.y += f.speedY * dt;
-        f.x += (f.driftX + wind * (0.4 + f.depth * 0.6)) * dt;
+
+        // Gravity plus drag toward the flake's terminal velocity.
+        const gravity = 30 + f.depth * 34;
+        f.vy += gravity * dt;
+        f.vy += (f.terminalSpeed - f.vy) * (1 - Math.exp(-(1.15 + f.depth * 0.7) * dt));
+
+        const turbulence =
+          Math.sin(elapsed * f.swaySpeed * 1.7 + f.phase) * (2.5 + f.depth * 5);
+        const windForce =
+          (gust + f.driftX + turbulence) * (0.34 + f.depth * 0.66);
+        f.vx += (windForce - f.vx) * (1 - Math.exp(-1.8 * dt));
+
+        // Moving the pointer creates a local gust and gently pushes nearby flakes.
+        if (pointer.active) {
+          const dx = f.x - pointer.x;
+          const dy = f.y - pointer.y;
+          const distanceSquared = dx * dx + dy * dy;
+          const influenceRadius = 130 + f.radius * 18;
+          if (distanceSquared < influenceRadius * influenceRadius) {
+            const distance = Math.sqrt(distanceSquared) || 1;
+            const influence = 1 - distance / influenceRadius;
+            const falloff = influence * influence * 115;
+            f.vx += (pointer.vx + dx / distance * 18) * falloff * dt;
+            f.vy += (pointer.vy + dy / distance * 7) * falloff * dt;
+          }
+        }
+
+        f.vx = Math.max(-70, Math.min(70, f.vx));
+        f.vy = Math.max(-12, Math.min(f.terminalSpeed * 1.18, f.vy));
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.angle += f.angularVelocity * dt;
 
         if (f.y > height + 12) {
           flakes[i] = createFlake(width, height, false);
@@ -160,6 +217,25 @@ const SnowEffect = () => {
       }
     };
 
+    const handlePointerMove = (event) => {
+      const now = performance.now();
+      const elapsedMs = pointer.lastTime ? Math.min(48, now - pointer.lastTime) : 16;
+      if (pointer.lastTime) {
+        pointer.vx = ((event.clientX - pointer.lastX) / elapsedMs) * 1000;
+        pointer.vy = ((event.clientY - pointer.lastY) / elapsedMs) * 1000;
+      }
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.lastX = event.clientX;
+      pointer.lastY = event.clientY;
+      pointer.lastTime = now;
+      pointer.active = true;
+    };
+
+    const handlePointerLeave = () => {
+      pointer.active = false;
+    };
+
     resize();
     draw();
 
@@ -168,11 +244,15 @@ const SnowEffect = () => {
     }
 
     window.addEventListener('resize', resize);
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', handlePointerLeave);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', handlePointerMove);
+      document.documentElement.removeEventListener('pointerleave', handlePointerLeave);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [snowEnabled, isDark]);
