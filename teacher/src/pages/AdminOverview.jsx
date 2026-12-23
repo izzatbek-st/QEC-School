@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ADMIN_API_URL, apiFetch } from '../api';
+import SnowCap from '../components/SnowCap';
 
 const AdminOverview = () => {
   const [overview, setOverview] = useState(null);
@@ -152,7 +153,8 @@ const AdminOverview = () => {
       )}
 
       {/* Executive Command Banner */}
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white p-5 sm:p-6 shadow-xl border border-slate-700/60">
+      <div className="relative mt-4 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white p-5 sm:p-6 shadow-xl border border-slate-700/60">
+        <SnowCap variant="wide" topClass="-top-6 sm:-top-7" />
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold uppercase tracking-wider">

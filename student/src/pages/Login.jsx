@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { API_URL } from '../api';
 import logoImg from '../assets/logo_qec_school.webp';
 import AccessibilityTriggerButton from '../components/AccessibilityTriggerButton';
+import SnowToggleButton from '../components/SnowToggleButton';
+import SnowCap from '../components/SnowCap';
 
 const Login = ({ onLogin }) => {
   const [username, setUsername] = useState('');
@@ -54,10 +56,13 @@ const Login = ({ onLogin }) => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 relative transition-colors duration-200">
-      <div className="fixed top-4 right-4 z-30 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 p-0.5">
+      <div className="fixed top-4 right-4 z-40 flex items-center gap-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 p-1">
+        <SnowToggleButton />
         <AccessibilityTriggerButton />
       </div>
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100 dark:border-gray-700">
+      <div className="relative z-10 w-full max-w-md pt-6">
+        <div className="relative bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-full border border-gray-100 dark:border-gray-700">
+          <SnowCap variant="card" />
         <div className="text-center mb-8">
           <div className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center p-1 bg-white dark:bg-gray-700 shadow-lg shadow-indigo-600/10 border border-gray-100 dark:border-gray-600 mb-4">
             <img src={logoImg} alt="QEC-School" className="w-full h-full object-contain" />
@@ -99,6 +104,7 @@ const Login = ({ onLogin }) => {
             Tizimga kirish
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

@@ -1,10 +1,12 @@
 import React, { useContext } from 'react';
 import { ThemeContext } from '../context/ThemeContext';
 import { useAccessibility } from '../context/accessibilityStore';
+import { useSnow } from '../context/snowStore';
 
 const Settings = () => {
   const { theme, toggleTheme } = useContext(ThemeContext);
   const { openPanel } = useAccessibility();
+  const { snowEnabled, toggleSnow } = useSnow();
 
   const saveProfile = (e) => {
     e.preventDefault();
@@ -73,6 +75,25 @@ const Settings = () => {
           <button type="button" onClick={toggleTheme} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl text-sm font-semibold transition flex items-center space-x-2">
             <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`}></i>
             <span>{theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
+          <div>
+            <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200">Qor effekti (Qish rejimi)</h4>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Ekranda yog'ayotgan qor va qor uyumlarini yoqish yoki o'chirish.</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleSnow}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 ${
+              snowEnabled
+                ? 'bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-700 hover:bg-sky-100 dark:hover:bg-sky-900/60'
+                : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200'
+            }`}
+          >
+            <i className="fa-regular fa-snowflake"></i>
+            <span>{snowEnabled ? 'Yoqilgan' : "O'chirilgan"}</span>
           </button>
         </div>
 

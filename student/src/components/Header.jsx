@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { ThemeContext } from '../context/ThemeContext';
 import AccessibilityTriggerButton from './AccessibilityTriggerButton';
+import SnowToggleButton from './SnowToggleButton';
 
 const Header = ({ toggleSidebar }) => {
   const { theme, toggleTheme } = useContext(ThemeContext);
@@ -20,6 +21,7 @@ const Header = ({ toggleSidebar }) => {
       </div>
 
       <div className="flex items-center space-x-2 sm:space-x-3">
+        <SnowToggleButton />
         <AccessibilityTriggerButton />
         <button type="button" onClick={toggleTheme} className="p-2 text-gray-500 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition">
           <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-xl`}></i>

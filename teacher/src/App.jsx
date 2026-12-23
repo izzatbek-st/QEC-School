@@ -20,6 +20,7 @@ import { BranchProvider } from './context/BranchContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import AccessibilityModal from './components/AccessibilityModal';
 import TextMagnifierOverlay from './components/TextMagnifierOverlay';
+import SnowEffect from './components/SnowEffect';
 
 const ProtectedRoute = ({ children, user }) => {
   if (!user) {
@@ -91,6 +92,7 @@ function App() {
       </Routes>
       <AccessibilityModal />
       <TextMagnifierOverlay />
+      <SnowEffect />
     </ErrorBoundary>
   );
 }

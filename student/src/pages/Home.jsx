@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { API_URL, apiFetch, getStudentId } from '../api';
 import LoadingScreen from '../components/LoadingScreen';
+import SnowCap from '../components/SnowCap';
 
 const LEVEL_CONFIG = {
   1: {
@@ -112,7 +113,9 @@ const Home = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* WELCOME HEADER */}
-      <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+      <div className="relative pt-3">
+        <SnowCap variant="wide" topClass="-top-3 sm:-top-4" />
+        <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute -right-8 -bottom-8 w-48 h-48 bg-white/5 rounded-full blur-2xl pointer-events-none"></div>
         <div className="absolute right-12 top-6 text-white/10 text-8xl pointer-events-none">
           <i className={`fa-solid ${levelMeta.icon}`}></i>
@@ -169,6 +172,7 @@ const Home = () => {
               <span>Reyting</span>
             </Link>
           </div>
+        </div>
         </div>
       </div>
 

@@ -74,3 +74,63 @@
     box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   }
 }
+
+/* Winter Snow Effect */
+html.snow-enabled main {
+  padding-bottom: 5.5rem;
+}
+
+.snow-ground-layer {
+  animation: snowGroundRise 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.snow-cap-layer {
+  animation: snowCapSettle 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.snow-canvas {
+  animation: snowFadeIn 0.5s ease-out;
+}
+
+.snow-icon-active {
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
+}
+
+@keyframes snowGroundRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes snowCapSettle {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes snowFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-ground-layer,
+  .snow-cap-layer,
+  .snow-canvas {
+    animation: none;
+  }
+}
