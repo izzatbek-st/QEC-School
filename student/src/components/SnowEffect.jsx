@@ -53,6 +53,8 @@ const SnowEffect = () => {
     let elapsed = 0;
     let paused = document.hidden;
     const pointer = { x: 0, y: 0, vx: 0, vy: 0, active: false, lastX: 0, lastY: 0, lastTime: 0 };
+    const snowballs = [];
+    let gesture = null;
 
     const calcFlakeCount = (w, h) => {
       const area = w * h;
@@ -77,6 +79,133 @@ const SnowEffect = () => {
       } else if (flakes.length > target) {
         flakes.length = target;
       }
+    };
+
+    const groundHeight = () => Math.max(34, Math.min(74, width * 0.052));
+    const groundY = () => height - groundHeight() * 0.58;
+
+    const resolveSnowballPosition = (ball, seen = new Set()) => {
+      if (!ball.parent || seen.has(ball)) return;
+      seen.add(ball);
+      resolveSnowballPosition(ball.parent, seen);
+      ball.x = ball.parent.x + ball.offsetX;
+      ball.y = ball.parent.y - ball.parent.radius - ball.radius + 1;
+    };
+
+    const getStackDepth = (ball) => {
+      let depth = 1;
+      let current = ball.parent;
+      while (current) {
+        depth += 1;
+        current = current.parent;
+      }
+      return depth;
+    };
+
+    const getStackHeight = (ball) => {
+      let height = 1;
+      let current = ball;
+      while (true) {
+        const child = snowballs.find((candidate) => candidate.parent === current);
+        if (!child) return height;
+        height += 1;
+        current = child;
+      }
+    };
+
+    const drawSnowballs = () => {
+      snowballs.forEach((ball) => resolveSnowballPosition(ball));
+      const ordered = [...snowballs].sort((a, b) => a.y - b.y);
+
+      ordered.forEach((ball) => {
+        ctx.save();
+        if (!ball.parent) {
+          ctx.fillStyle = 'rgba(18, 31, 48, 0.2)';
+          ctx.beginPath();
+          ctx.ellipse(ball.x + ball.radius * 0.18, groundY() + 2, ball.radius * 0.9, ball.radius * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.shadowColor = 'rgba(16, 32, 52, 0.25)';
+        ctx.shadowBlur = ball.held ? 15 : 7;
+        ctx.shadowOffsetY = ball.held ? 6 : 3;
+        const snowGradient = ctx.createRadialGradient(
+          ball.x - ball.radius * 0.34,
+          ball.y - ball.radius * 0.42,
+          ball.radius * 0.08,
+          ball.x + ball.radius * 0.12,
+          ball.y + ball.radius * 0.18,
+          ball.radius * 1.2
+        );
+        snowGradient.addColorStop(0, '#ffffff');
+        snowGradient.addColorStop(0.62, '#f4f8fd');
+        snowGradient.addColorStop(1, '#c8d7e8');
+        ctx.fillStyle = snowGradient;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(150, 172, 196, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(
+          ball.x - ball.radius * 0.3,
+          ball.y - ball.radius * 0.35,
+          ball.radius * 0.2,
+          ball.radius * 0.1,
+          -0.5,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
+      });
+
+      const bases = snowballs.filter((ball) => !ball.parent);
+      bases.forEach((base) => {
+        const stack = [base];
+        let top = base;
+        while (stack.length < 3) {
+          const next = snowballs.find((ball) => ball.parent === top);
+          if (!next) break;
+          stack.push(next);
+          top = next;
+        }
+        if (stack.length < 3) return;
+
+        const r = top.radius;
+        ctx.save();
+        ctx.fillStyle = '#243247';
+        ctx.beginPath();
+        ctx.arc(top.x - r * 0.25, top.y - r * 0.13, Math.max(1.2, r * 0.075), 0, Math.PI * 2);
+        ctx.arc(top.x + r * 0.25, top.y - r * 0.13, Math.max(1.2, r * 0.075), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f28c45';
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y + r * 0.02);
+        ctx.lineTo(top.x + r * 0.58, top.y + r * 0.16);
+        ctx.lineTo(top.x, top.y + r * 0.26);
+        ctx.closePath();
+        ctx.fill();
+
+        const middle = stack[1];
+        ctx.fillStyle = '#34445a';
+        for (let button = 0; button < 3; button += 1) {
+          ctx.beginPath();
+          ctx.arc(
+            middle.x + middle.radius * 0.08,
+            middle.y - middle.radius * 0.28 + button * middle.radius * 0.28,
+            Math.max(1.2, middle.radius * 0.055),
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+        ctx.restore();
+      });
     };
 
     const draw = () => {
@@ -147,6 +276,7 @@ const SnowEffect = () => {
           ctx.restore();
         }
       }
+      drawSnowballs();
     };
 
     const tick = (now) => {
@@ -203,6 +333,61 @@ const SnowEffect = () => {
         }
       }
 
+      snowballs.forEach((ball) => {
+        if (ball.parent || ball.held) return;
+        ball.vy += 980 * dt;
+        ball.vx *= Math.exp(-1.15 * dt);
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+
+        const floor = groundY() - ball.radius;
+        if (ball.y > floor) {
+          ball.y = floor;
+          if (ball.vy > 65) ball.vy *= -0.24;
+          else ball.vy = 0;
+          ball.vx *= 0.78;
+          if (Math.abs(ball.vx) < 5) ball.vx = 0;
+        }
+        if (ball.x < ball.radius) {
+          ball.x = ball.radius;
+          ball.vx = Math.abs(ball.vx) * 0.4;
+        } else if (ball.x > width - ball.radius) {
+          ball.x = width - ball.radius;
+          ball.vx = -Math.abs(ball.vx) * 0.4;
+        }
+      });
+
+      for (let i = 0; i < snowballs.length; i += 1) {
+        const a = snowballs[i];
+        if (a.parent || a.held) continue;
+        for (let j = i + 1; j < snowballs.length; j += 1) {
+          const b = snowballs[j];
+          if (b.parent || b.held) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distance = Math.sqrt(dx * dx + dy * dy) || 0.001;
+          const minimumDistance = a.radius + b.radius;
+          if (distance >= minimumDistance) continue;
+
+          const nx = dx / distance;
+          const ny = dy / distance;
+          const overlap = minimumDistance - distance;
+          a.x -= nx * overlap * 0.5;
+          a.y -= ny * overlap * 0.5;
+          b.x += nx * overlap * 0.5;
+          b.y += ny * overlap * 0.5;
+
+          const relativeSpeed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (relativeSpeed < 0) {
+            const impulse = -(1 + 0.28) * relativeSpeed * 0.5;
+            a.vx -= impulse * nx;
+            a.vy -= impulse * ny;
+            b.vx += impulse * nx;
+            b.vy += impulse * ny;
+          }
+        }
+      }
+
       draw();
       rafId = requestAnimationFrame(tick);
     };
@@ -215,6 +400,63 @@ const SnowEffect = () => {
       } else {
         cancelAnimationFrame(rafId);
       }
+    };
+
+    const handlePointerDown = (event) => {
+      if (!event.isPrimary || event.button !== 0 || gesture) return;
+      const x = event.clientX;
+      const y = event.clientY;
+      const hit = [...snowballs]
+        .reverse()
+        .find((ball) => Math.hypot(ball.x - x, ball.y - y) <= ball.radius + 7);
+      let ball = hit;
+      let collecting = false;
+
+      if (!ball) {
+        const target = event.target;
+        if (
+          target instanceof Element &&
+          target.closest('button, a, input, textarea, select, [role="button"]')
+        ) {
+          return;
+        }
+        if (y < height - groundHeight() - 8) return;
+
+        collecting = true;
+        ball = {
+          x,
+          y: groundY() - 8,
+          radius: 8,
+          vx: 0,
+          vy: 0,
+          parent: null,
+          offsetX: 0,
+          held: true,
+        };
+        snowballs.push(ball);
+      } else if (ball.parent) {
+        ball.parent = null;
+        ball.offsetX = 0;
+      }
+
+      ball.held = true;
+      ball.vx = 0;
+      ball.vy = 0;
+      gesture = {
+        ball,
+        collecting,
+        pointerId: event.pointerId,
+        lastX: x,
+        lastY: y,
+        lastTime: performance.now(),
+        vx: 0,
+        vy: 0,
+        rollDistance: 0,
+        startedAt: performance.now(),
+      };
+      event.preventDefault();
+      event.stopPropagation();
+      draw();
     };
 
     const handlePointerMove = (event) => {
@@ -230,6 +472,85 @@ const SnowEffect = () => {
       pointer.lastY = event.clientY;
       pointer.lastTime = now;
       pointer.active = true;
+
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const moveTime = Math.max(1, Math.min(48, now - gesture.lastTime));
+      const dx = event.clientX - gesture.lastX;
+      const dy = event.clientY - gesture.lastY;
+      gesture.vx = (dx / moveTime) * 1000;
+      gesture.vy = (dy / moveTime) * 1000;
+
+      if (
+        gesture.collecting &&
+        event.clientY >= height - groundHeight() - 12 &&
+        gesture.lastY >= height - groundHeight() - 12
+      ) {
+        gesture.rollDistance += Math.hypot(dx, dy);
+        gesture.ball.radius = Math.min(
+          34,
+          8 + gesture.rollDistance * 0.045 + (now - gesture.startedAt) * 0.001
+        );
+      }
+
+      gesture.ball.x = Math.max(
+        gesture.ball.radius,
+        Math.min(width - gesture.ball.radius, event.clientX)
+      );
+      gesture.ball.y = Math.min(event.clientY, groundY() - gesture.ball.radius);
+      gesture.lastX = event.clientX;
+      gesture.lastY = event.clientY;
+      gesture.lastTime = now;
+      event.preventDefault();
+      event.stopPropagation();
+      draw();
+    };
+
+    const handlePointerUp = (event) => {
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const currentGesture = gesture;
+      const ball = currentGesture.ball;
+      const releaseFactor = Math.exp(-(performance.now() - currentGesture.lastTime) / 180);
+      const releaseVx = currentGesture.vx * releaseFactor;
+      const releaseVy = currentGesture.vy * releaseFactor;
+
+      snowballs.forEach((candidate) => resolveSnowballPosition(candidate));
+      const target = snowballs
+        .filter((candidate) => {
+          if (candidate === ball || snowballs.some((other) => other.parent === candidate)) {
+            return false;
+          }
+          if (getStackDepth(candidate) + getStackHeight(ball) > 3) return false;
+          if (candidate.radius < ball.radius * 0.85) return false;
+          let ancestor = candidate.parent;
+          while (ancestor) {
+            if (ancestor === ball) return false;
+            ancestor = ancestor.parent;
+          }
+          return true;
+        })
+        .map((candidate) => ({
+          candidate,
+          distance: Math.hypot(candidate.x - ball.x, candidate.y - ball.y),
+        }))
+        .filter(({ candidate, distance }) => distance <= candidate.radius + ball.radius + 16)
+        .sort((a, b) => a.distance - b.distance)[0]?.candidate;
+
+      ball.held = false;
+      if (target) {
+        ball.parent = target;
+        ball.offsetX = 0;
+        ball.x = target.x;
+        ball.y = target.y - target.radius - ball.radius + 1;
+        ball.vx = 0;
+        ball.vy = 0;
+      } else {
+        ball.vx = Math.max(-900, Math.min(900, releaseVx * 1.12));
+        ball.vy = Math.max(-900, Math.min(900, releaseVy * 1.12));
+      }
+      gesture = null;
+      event.preventDefault();
+      event.stopPropagation();
+      draw();
     };
 
     const handlePointerLeave = () => {
@@ -244,14 +565,20 @@ const SnowEffect = () => {
     }
 
     window.addEventListener('resize', resize);
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('pointermove', handlePointerMove, { capture: true, passive: false });
+    window.addEventListener('pointerup', handlePointerUp, true);
+    window.addEventListener('pointercancel', handlePointerUp, true);
     document.documentElement.addEventListener('pointerleave', handlePointerLeave);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('pointermove', handlePointerMove, true);
+      window.removeEventListener('pointerup', handlePointerUp, true);
+      window.removeEventListener('pointercancel', handlePointerUp, true);
       document.documentElement.removeEventListener('pointerleave', handlePointerLeave);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
