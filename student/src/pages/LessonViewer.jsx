@@ -175,13 +175,13 @@ const LessonViewer = () => {
             topic.is_locked
               ? 'bg-amber-100/70 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
               : activeIndex === index
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                ? 'bg-indigo-600 text-white shadow-sm'
                 : topic.completed
                   ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                   : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
           }`}>
             {topic.is_locked ? (
-              <i className="fa-solid fa-lock text-[10px]"></i>
+              <i className="fa-solid fa-lock text-xs"></i>
             ) : topic.completed ? (
               <i className="fa-solid fa-check text-xs"></i>
             ) : (
@@ -191,21 +191,21 @@ const LessonViewer = () => {
           <div className="flex-1 mt-0.5 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
               {topic.is_locked ? (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
                   Qulflangan
                 </span>
               ) : topic.item_type === 'quiz' ? (
                 topic.completed ? (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                     Topshirildi
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                  <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                     Test ({topic.passing_score ?? 70}%)
                   </span>
                 )
               ) : topic.completed ? (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                   O'qildi
                 </span>
               ) : null}
@@ -242,7 +242,7 @@ const LessonViewer = () => {
               ) : null}
               {activeTopic.is_locked ? (
                 <span className="bg-amber-100 text-amber-700 text-xs px-2 py-0.5 sm:py-1 rounded-md shrink-0 flex items-center gap-1">
-                  <i className="fa-solid fa-lock text-[10px]"></i>Qulflangan
+                  <i className="fa-solid fa-lock text-xs"></i>Qulflangan
                 </span>
               ) : null}
               <span className="truncate">{activeTopic.title}</span>
@@ -257,7 +257,7 @@ const LessonViewer = () => {
             >
               <i className="fa-solid fa-list-ul" aria-hidden="true"></i>
               <span>Mavzular</span>
-              <span className="px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-gray-900/70 text-[10px]">
+              <span className="px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-gray-900/70 text-xs">
                 {activeIndex + 1}/{topics.length}
               </span>
             </button>
@@ -288,7 +288,7 @@ const LessonViewer = () => {
                       ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/50 cursor-pointer shadow-sm'
                       : nextTopic?.is_locked
                         ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/50 cursor-pointer shadow-sm'
-                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
               }`}
               title={
                 activeTopic.item_type !== 'quiz' && !activeTopic.completed
@@ -331,7 +331,7 @@ const LessonViewer = () => {
                     const firstUnlocked = topics.findIndex(t => !t.is_locked);
                     setActiveIndex(firstUnlocked >= 0 ? firstUnlocked : 0);
                   }}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/20 transition inline-flex items-center gap-2"
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition inline-flex items-center gap-2"
                 >
                   <i className="fa-solid fa-arrow-left"></i>
                   Ochiq darsga qaytish
@@ -477,7 +477,7 @@ const LessonViewer = () => {
                             type="button"
                             onClick={handleMarkAsRead}
                             disabled={isCompleting}
-                            className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-sm transition shadow-lg shadow-emerald-600/25 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex items-center justify-center gap-2 cursor-pointer"
+                            className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-sm transition shadow-sm bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex items-center justify-center gap-2 cursor-pointer"
                           >
                             {isCompleting ? (
                               <>
@@ -509,7 +509,7 @@ const LessonViewer = () => {
                             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm shrink-0 active:scale-95 cursor-pointer"
                           >
                             <span>Keyingi darsga o'tish</span>
-                            <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                            <i className="fa-solid fa-arrow-right text-xs"></i>
                           </button>
                         )}
                       </div>
@@ -553,7 +553,7 @@ const LessonViewer = () => {
                 <h3 id="mobile-topics-modal-title" className="text-base font-bold text-gray-900 dark:text-white truncate">
                   Mavzular ro'yxati
                 </h3>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
                   {topics.length}
                 </span>
               </div>

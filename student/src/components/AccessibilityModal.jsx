@@ -40,7 +40,7 @@ const AccessibilityModal = () => {
 
   const trackEndColor = theme === 'dark' ? '#4b5563' : '#d1d5db';
   const sliderTrackStyle = {
-    background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${settings.textSize}%, ${trackEndColor} ${settings.textSize}%, ${trackEndColor} 100%)`,
+    background: `linear-gradient(to right, #2f79b3 0%, #2f79b3 ${settings.textSize}%, ${trackEndColor} ${settings.textSize}%, ${trackEndColor} 100%)`,
   };
 
   return (

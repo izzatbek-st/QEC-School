@@ -149,7 +149,7 @@ const Results = () => {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     try {
-      const d = new Date(dateStr);
+      const d = new Date(/Z|[+-]\d\d:\d\d$/.test(dateStr) ? dateStr : `${dateStr}Z`);
       return d.toLocaleString('uz-UZ', {
         day: '2-digit',
         month: '2-digit',
@@ -299,7 +299,7 @@ const Results = () => {
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-gray-50/50 dark:bg-gray-700/30 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+                  <tr className="bg-gray-50/50 dark:bg-gray-700/30 text-gray-500 dark:text-gray-400 text-xs border-b border-gray-100 dark:border-gray-700">
                     <th className="p-4 font-semibold">O'quvchi</th>
                     <th className="p-4 font-semibold">Test / Mavzu</th>
                     <th className="p-4 font-semibold">Natija (To'g'ri / Xato)</th>
@@ -420,7 +420,7 @@ const Results = () => {
           <div className="space-y-6 p-6">
             {/* TOP 3 PODIUM */}
             {!search && filteredStudents.length >= 2 && (
-              <div className="bg-gradient-to-b from-gray-50 to-white dark:from-gray-800/60 dark:to-gray-800 rounded-3xl p-6 border border-gray-100 dark:border-gray-700/80 shadow-sm">
+              <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 border border-gray-100 dark:border-gray-700/80 shadow-sm">
                 <div className="text-center mb-5">
                   <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50 inline-flex items-center gap-1.5">
                     <i className="fa-solid fa-crown text-amber-500"></i>
@@ -443,12 +443,12 @@ const Results = () => {
                     <h5 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white text-center truncate max-w-[90px] sm:max-w-[120px]">
                       {filteredStudents[1]?.name || "—"}
                     </h5>
-                    <span className="text-[10px] sm:text-xs text-indigo-600 dark:text-indigo-400 font-bold mt-0.5">
+                    <span className="text-xs text-indigo-600 dark:text-indigo-400 font-bold mt-0.5">
                       {filteredStudents[1]?.score ?? 0} XP
                     </span>
-                    <div className="w-full h-20 sm:h-24 bg-gradient-to-t from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-700/60 rounded-t-2xl border-t-4 border-slate-400 flex flex-col items-center justify-center shadow-inner mt-2">
+                    <div className="w-full h-20 sm:h-24 bg-gray-100 dark:bg-gray-700/60 rounded-t-2xl border-t-4 border-slate-400 flex flex-col items-center justify-center shadow-inner mt-2">
                       <span className="text-lg sm:text-xl font-black text-slate-500 dark:text-slate-300">2</span>
-                      <span className="text-[9px] font-bold text-slate-400 uppercase">Kumush</span>
+                      <span className="text-xs font-bold text-slate-400 uppercase">Kumush</span>
                     </div>
                   </div>
 
@@ -460,7 +460,7 @@ const Results = () => {
                       </div>
                       <span className="absolute -top-3.5 -right-1 text-xl">👑</span>
                     </div>
-                    <span className="px-2 py-0.2 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 mb-0.5">
+                    <span className="px-2 py-0.2 rounded-full text-xs font-black bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 mb-0.5">
                       Chempion
                     </span>
                     <h5 className="font-black text-xs sm:text-sm text-gray-900 dark:text-white text-center truncate max-w-[100px] sm:max-w-[140px]">
@@ -469,9 +469,9 @@ const Results = () => {
                     <span className="text-xs sm:text-sm font-black text-amber-500 mt-0.5">
                       {filteredStudents[0]?.score ?? 0} XP
                     </span>
-                    <div className="w-full h-28 sm:h-32 bg-gradient-to-t from-amber-200 via-amber-100 to-amber-50 dark:from-amber-950/60 dark:to-amber-900/30 rounded-t-2xl border-t-4 border-amber-400 flex flex-col items-center justify-center shadow mt-2">
+                    <div className="w-full h-28 sm:h-32 bg-amber-100 dark:bg-amber-900/30 rounded-t-2xl border-t-4 border-amber-400 flex flex-col items-center justify-center shadow mt-2">
                       <span className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-300">1</span>
-                      <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase">Oltin</span>
+                      <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase">Oltin</span>
                     </div>
                   </div>
 
@@ -486,12 +486,12 @@ const Results = () => {
                     <h5 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white text-center truncate max-w-[90px] sm:max-w-[120px]">
                       {filteredStudents[2]?.name || "—"}
                     </h5>
-                    <span className="text-[10px] sm:text-xs text-indigo-600 dark:text-indigo-400 font-bold mt-0.5">
+                    <span className="text-xs text-indigo-600 dark:text-indigo-400 font-bold mt-0.5">
                       {filteredStudents[2]?.score ?? 0} XP
                     </span>
-                    <div className="w-full h-16 sm:h-20 bg-gradient-to-t from-orange-200 to-orange-100 dark:from-orange-950/40 dark:to-orange-900/20 rounded-t-2xl border-t-4 border-orange-400 flex flex-col items-center justify-center shadow-inner mt-2">
+                    <div className="w-full h-16 sm:h-20 bg-orange-100 dark:bg-orange-900/20 rounded-t-2xl border-t-4 border-orange-400 flex flex-col items-center justify-center shadow-inner mt-2">
                       <span className="text-lg sm:text-xl font-black text-orange-600 dark:text-orange-400">3</span>
-                      <span className="text-[9px] font-bold text-orange-500 uppercase">Bronza</span>
+                      <span className="text-xs font-bold text-orange-500 uppercase">Bronza</span>
                     </div>
                   </div>
                 </div>
@@ -501,7 +501,7 @@ const Results = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-gray-50/50 dark:bg-gray-700/30 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+                  <tr className="bg-gray-50/50 dark:bg-gray-700/30 text-gray-500 dark:text-gray-400 text-xs border-b border-gray-100 dark:border-gray-700">
                     <th className="p-4 font-semibold text-center w-16">Reyting</th>
                     <th className="p-4 font-semibold">O'quvchi</th>
                     <th className="p-4 font-semibold">Guruh</th>

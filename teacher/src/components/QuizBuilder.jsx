@@ -362,7 +362,7 @@ const QuizBuilder = ({ quizData, setQuizData }) => {
                   return (
                     <div key={field.id} className="p-4 border rounded-2xl bg-gray-50/70 dark:bg-gray-800/80 dark:border-gray-700 space-y-3 shadow-sm">
                       <div className="flex items-center justify-between gap-2 border-b border-gray-200 dark:border-gray-700/60 pb-2">
-                        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 ">
                           {idx + 1}-maydon
                         </span>
                         {(q.fields || []).length > 1 && (
@@ -413,7 +413,7 @@ const QuizBuilder = ({ quizData, setQuizData }) => {
                         <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1 flex items-center justify-between">
                           <span>To'g'ri javob:</span>
                           {parsedOptions.length > 0 && (
-                            <span className="text-[11px] font-normal text-gray-500">
+                            <span className="text-xs font-normal text-gray-500">
                               Variantlardan birini tanlang
                             </span>
                           )}

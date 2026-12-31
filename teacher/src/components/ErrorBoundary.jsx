@@ -54,7 +54,7 @@ class ErrorBoundary extends React.Component {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={this.handleReload}
-                className="flex-1 py-3 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm transition shadow-md shadow-indigo-600/20 active:scale-95 flex items-center justify-center gap-2"
+                className="flex-1 py-3 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm transition shadow-sm active:scale-95 flex items-center justify-center gap-2"
               >
                 <i className="fa-solid fa-rotate-right"></i>
                 Sahifani yangilash

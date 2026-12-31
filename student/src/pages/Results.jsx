@@ -131,7 +131,7 @@ const Results = () => {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     try {
-      const d = new Date(dateStr);
+      const d = new Date(/Z|[+-]\d\d:\d\d$/.test(dateStr) ? dateStr : `${dateStr}Z`);
       return d.toLocaleString('uz-UZ', {
         day: '2-digit',
         month: '2-digit',
@@ -301,7 +301,7 @@ const Results = () => {
                         <div className="text-left sm:text-right">
                           <div className="flex items-center gap-2">
                             <span className="text-lg font-black text-gray-900 dark:text-white">
-                              {att.correct ?? att.score} / {att.total_questions}
+                              {att.correct ?? att.score} / {att.total ?? att.total_questions}
                             </span>
                             <span
                               className={`text-xs font-black px-2 py-0.5 rounded-lg ${
@@ -313,7 +313,7 @@ const Results = () => {
                               {att.percentage}%
                             </span>
                           </div>
-                          <span className="text-[11px] text-gray-400 block">
+                          <span className="text-xs text-gray-400 block">
                             O'tish chegarasi: {passingScore}%
                           </span>
                         </div>
@@ -323,7 +323,7 @@ const Results = () => {
                           className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-indigo-600 hover:text-white dark:bg-gray-700 dark:hover:bg-indigo-600 text-gray-700 dark:text-gray-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                         >
                           <span>Xatolarni ko'rish</span>
-                          <i className="fa-solid fa-chevron-right text-[10px]"></i>
+                          <i className="fa-solid fa-chevron-right text-xs"></i>
                         </button>
                       </div>
                     </div>
@@ -341,13 +341,13 @@ const Results = () => {
           {/* FILTER CONTROLS & SEARCH */}
           <div className="bg-white dark:bg-gray-800 rounded-3xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider mr-1">Ko'rish:</span>
+              <span className="text-xs font-bold text-gray-400 mr-1">Ko'rish:</span>
               <button
                 type="button"
                 onClick={() => setFilterScope('all')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
                   filterScope === 'all'
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                    ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200'
                 }`}
               >
@@ -360,7 +360,7 @@ const Results = () => {
                   onClick={() => setFilterScope('my_group')}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
                     filterScope === 'my_group'
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                      ? 'bg-indigo-600 text-white shadow-sm'
                       : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200'
                   }`}
                 >
@@ -384,17 +384,17 @@ const Results = () => {
 
           {/* MY RANK STICKY BANNER */}
           {currentStudent && (
-            <div className="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-200 dark:border-indigo-800/60 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-black text-lg flex items-center justify-center shadow-md shadow-indigo-600/30">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-black text-lg flex items-center justify-center shadow-sm">
                   #{currentStudent.rank}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                       Sizning joriy o'rningiz
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
                       Guruh: {currentStudent.group_name}
                     </span>
                   </div>
@@ -423,7 +423,7 @@ const Results = () => {
 
           {/* TOP 3 PODIUM / SHOXSUPA */}
           {!search && visibleStudents.length >= 2 && (
-            <div className="bg-gradient-to-b from-gray-50 to-white dark:from-gray-800/60 dark:to-gray-800 rounded-3xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700/80 shadow-sm">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700/80 shadow-sm">
               <div className="text-center mb-6">
                 <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50 inline-flex items-center gap-1.5">
                   <i className="fa-solid fa-crown text-amber-500"></i>
@@ -448,45 +448,45 @@ const Results = () => {
                   <h5 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white text-center truncate max-w-[100px] sm:max-w-[130px]">
                     {top2?.name || "—"}
                   </h5>
-                  <span className="text-[10px] sm:text-xs text-gray-400 truncate max-w-[90px]">
+                  <span className="text-xs text-gray-400 truncate max-w-[90px]">
                     {top2?.group_name || ""}
                   </span>
                   <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 mt-1">
                     {top2?.score ?? 0} XP
                   </span>
                   {/* Pedestal */}
-                  <div className="w-full h-24 sm:h-28 bg-gradient-to-t from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-700/60 rounded-t-2xl border-t-4 border-slate-400 flex flex-col items-center justify-center shadow-inner mt-2">
+                  <div className="w-full h-24 sm:h-28 bg-gray-100 dark:bg-gray-700/60 rounded-t-2xl border-t-4 border-slate-400 flex flex-col items-center justify-center shadow-inner mt-2">
                     <span className="text-xl sm:text-2xl font-black text-slate-500 dark:text-slate-300">2</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Kumush</span>
+                    <span className="text-xs font-bold text-slate-400 uppercase">Kumush</span>
                   </div>
                 </div>
 
                 {/* 1-O'RIN (OLTIN) */}
                 <div className="flex flex-col items-center -mt-6">
                   <div className="relative mb-2">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-200 font-black text-lg sm:text-xl flex items-center justify-center shadow-xl border-4 border-amber-400 animate-pulse">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-200 font-black text-lg sm:text-xl flex items-center justify-center shadow-xl border-4 border-amber-400">
                       {top1?.initials || "1"}
                     </div>
                     <span className="absolute -top-4 -right-1 text-2xl">
                       👑
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 mb-1">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 mb-1">
                     Chempion
                   </span>
                   <h5 className="font-black text-xs sm:text-base text-gray-900 dark:text-white text-center truncate max-w-[110px] sm:max-w-[150px]">
                     {top1?.name || "—"}
                   </h5>
-                  <span className="text-[10px] sm:text-xs text-gray-400 truncate max-w-[100px]">
+                  <span className="text-xs text-gray-400 truncate max-w-[100px]">
                     {top1?.group_name || ""}
                   </span>
                   <span className="text-xs sm:text-sm font-black text-amber-500 mt-1">
                     {top1?.score ?? 0} XP
                   </span>
                   {/* Pedestal */}
-                  <div className="w-full h-32 sm:h-36 bg-gradient-to-t from-amber-200 via-amber-100 to-amber-50 dark:from-amber-950/60 dark:to-amber-900/30 rounded-t-2xl border-t-4 border-amber-400 flex flex-col items-center justify-center shadow-md mt-2">
+                  <div className="w-full h-32 sm:h-36 bg-amber-100 dark:bg-amber-900/30 rounded-t-2xl border-t-4 border-amber-400 flex flex-col items-center justify-center shadow-md mt-2">
                     <span className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-300">1</span>
-                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Oltin</span>
+                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase">Oltin</span>
                   </div>
                 </div>
 
@@ -503,16 +503,16 @@ const Results = () => {
                   <h5 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white text-center truncate max-w-[100px] sm:max-w-[130px]">
                     {top3?.name || "—"}
                   </h5>
-                  <span className="text-[10px] sm:text-xs text-gray-400 truncate max-w-[90px]">
+                  <span className="text-xs text-gray-400 truncate max-w-[90px]">
                     {top3?.group_name || ""}
                   </span>
                   <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 mt-1">
                     {top3?.score ?? 0} XP
                   </span>
                   {/* Pedestal */}
-                  <div className="w-full h-20 sm:h-22 bg-gradient-to-t from-orange-200 to-orange-100 dark:from-orange-950/40 dark:to-orange-900/20 rounded-t-2xl border-t-4 border-orange-400 flex flex-col items-center justify-center shadow-inner mt-2">
+                  <div className="w-full h-20 sm:h-22 bg-orange-100 dark:bg-orange-900/20 rounded-t-2xl border-t-4 border-orange-400 flex flex-col items-center justify-center shadow-inner mt-2">
                     <span className="text-xl sm:text-2xl font-black text-orange-600 dark:text-orange-400">3</span>
-                    <span className="text-[10px] font-bold text-orange-500 uppercase">Bronza</span>
+                    <span className="text-xs font-bold text-orange-500 uppercase">Bronza</span>
                   </div>
                 </div>
               </div>
@@ -539,7 +539,7 @@ const Results = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-gray-50/60 dark:bg-gray-700/30 text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+                    <tr className="bg-gray-50/60 dark:bg-gray-700/30 text-gray-400 text-xs border-b border-gray-100 dark:border-gray-700">
                       <th className="py-3 px-4 font-bold text-center w-14">O'rin</th>
                       <th className="py-3 px-4 font-bold">O'quvchi</th>
                       <th className="py-3 px-4 font-bold">Daraja</th>
@@ -591,7 +591,7 @@ const Results = () => {
                                     {student.name}
                                   </h4>
                                   {isMe && (
-                                    <span className="px-1.5 py-0.2 rounded text-[10px] font-black bg-indigo-600 text-white">
+                                    <span className="px-1.5 py-0.2 rounded text-xs font-black bg-indigo-600 text-white">
                                       Siz
                                     </span>
                                   )}

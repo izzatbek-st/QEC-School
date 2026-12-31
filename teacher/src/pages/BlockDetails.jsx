@@ -523,7 +523,7 @@ const BlockDetails = () => {
               <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                 <span className="text-xs text-gray-400">Ruxsat etilgan guruhlar:</span>
                 {blockInfo.groups.map(g => (
-                  <span key={g.id} className="text-[11px] bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-md font-medium">
+                  <span key={g.id} className="text-xs bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-md font-medium">
                     {g.name}
                   </span>
                 ))}
@@ -654,7 +654,7 @@ const BlockDetails = () => {
                               <p className="font-semibold text-gray-800 dark:text-gray-200 text-[15px]">
                                 {qIndex + 1}. {q.question || topic.title || 'Savol'}
                               </p>
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 shrink-0">
+                              <span className="text-xs font-medium px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 shrink-0">
                                 {type === 'multiple_choice' ? "Ko'p variantli" :
                                  type === 'true_false' ? "To'g'ri/Noto'g'ri" :
                                  type === 'short_answer' ? "Qisqa javob" :
@@ -942,7 +942,7 @@ const BlockDetails = () => {
                 <button 
                   type="submit" 
                   disabled={isUploadingVideo}
-                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/20 transition flex items-center gap-2"
+                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-sm transition flex items-center gap-2"
                 >
                   {isUploadingVideo ? (
                     <>
@@ -1005,7 +1005,7 @@ const BlockDetails = () => {
                     />
                     <span className="absolute right-3.5 top-3.5 text-gray-400 font-bold text-sm">%</span>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     Keyingi mavzularni ochish uchun
                   </p>
                 </div>

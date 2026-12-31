@@ -19,7 +19,7 @@ const AccessibilityTriggerButton = ({ className = '' }) => {
     >
       <svg
         viewBox="0 0 24 24"
-        className="w-6 h-6 text-[#005fe0] dark:text-blue-400"
+        className="w-6 h-6 text-gray-500 dark:text-gray-300"
         fill="currentColor"
         aria-hidden="true"
       >

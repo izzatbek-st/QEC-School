@@ -314,7 +314,7 @@ const Premium = () => {
                 });
                 setIsGrantModalOpen(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2"
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-sm font-semibold shadow-sm transition flex items-center gap-2"
             >
               <i className="fa-solid fa-user-check"></i>
               <span>Qo&apos;lda ruxsat berish</span>
@@ -491,7 +491,7 @@ const Premium = () => {
         >
           <span>Xaridlar va ruxsatlar ({enrollments.length})</span>
           {pendingCount > 0 && (
-            <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-500 text-white">
+            <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-400 text-amber-950">
               {pendingCount}
             </span>
           )}
@@ -544,8 +544,8 @@ const Premium = () => {
                         {course.badge || course.category}
                       </span>
                       {IS_ADMIN_PANEL && course.branch_name && (
-                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
-                          <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                        <span className="px-2 py-0.5 rounded-lg text-xs font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
+                          <i className="fa-solid fa-building text-xs mr-1"></i>
                           {course.branch_name}
                         </span>
                       )}
@@ -664,7 +664,7 @@ const Premium = () => {
                         {tx.note && <p className="text-gray-500 dark:text-gray-400">{tx.note}</p>}
                       </td>
                       <td className="py-3 px-4 text-right text-xs text-gray-400 whitespace-nowrap">
-                        {tx.created_at ? new Date(tx.created_at).toLocaleString('uz-UZ') : '—'}
+                        {tx.created_at ? new Date(/Z|[+-]\d\d:\d\d$/.test(tx.created_at) ? tx.created_at : `${tx.created_at}Z`).toLocaleString('uz-UZ') : '—'}
                       </td>
                     </tr>
                   );
@@ -704,8 +704,8 @@ const Premium = () => {
                     <td className="py-3 px-4 font-medium text-gray-800 dark:text-gray-200">
                       <p>{enr.block_title}</p>
                       {IS_ADMIN_PANEL && enr.branch_name && (
-                        <p className="text-[11px] text-cyan-700 dark:text-cyan-300 mt-0.5">
-                          <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                        <p className="text-xs text-cyan-700 dark:text-cyan-300 mt-0.5">
+                          <i className="fa-solid fa-building text-xs mr-1"></i>
                           {enr.branch_name}
                         </p>
                       )}
@@ -833,7 +833,7 @@ const Premium = () => {
                 <button
                   type="submit"
                   disabled={savingCourse}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-bold shadow-sm transition disabled:opacity-60"
+                  className="px-5 py-2 bg-amber-400 hover:bg-amber-300 text-amber-950 rounded-xl text-sm font-bold shadow-sm transition disabled:opacity-60"
                 >
                   {savingCourse ? 'Saqlanmoqda...' : 'Saqlash'}
                 </button>
@@ -1018,7 +1018,7 @@ const Premium = () => {
                       key={preset}
                       type="button"
                       onClick={() => setBalanceForm((prev) => ({ ...prev, amount_uzs: String(preset) }))}
-                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-[11px] font-semibold transition"
+                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-xs font-semibold transition"
                     >
                       +{preset.toLocaleString('ru-RU')}
                     </button>

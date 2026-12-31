@@ -21,7 +21,7 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt }) => {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     try {
-      const d = new Date(dateStr);
+      const d = new Date(/Z|[+-]\d\d:\d\d$/.test(dateStr) ? dateStr : `${dateStr}Z`);
       return d.toLocaleString('uz-UZ', {
         day: '2-digit',
         month: '2-digit',
@@ -318,12 +318,12 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt }) => {
                           <div key={val} className={`p-3 rounded-xl border flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-0.5 sm:gap-2 text-xs sm:text-sm text-center min-w-0 ${btnClass}`}>
                             <span>{label}</span>
                             {isChosen && (
-                              <span className="text-[10px] sm:text-xs font-medium leading-tight">
+                              <span className="text-xs font-medium leading-tight">
                                 {isExpected ? "(Tanladingiz ✓)" : "(Tanladingiz ✗)"}
                               </span>
                             )}
                             {!isChosen && isExpected && (
-                              <span className="text-[10px] sm:text-xs text-emerald-600 font-bold leading-tight">(To'g'ri javob)</span>
+                              <span className="text-xs text-emerald-600 font-bold leading-tight">(To'g'ri javob)</span>
                             )}
                           </div>
                         );

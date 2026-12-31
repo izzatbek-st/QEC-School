@@ -83,62 +83,54 @@ const AdminOverview = () => {
       label: 'Mavzu bloklari',
       value: counts.blocks ?? 0,
       icon: 'fa-layer-group',
-      color: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
       to: '/database',
     },
     {
       label: 'Jami mavzular',
       value: counts.topics ?? 0,
       icon: 'fa-book-open',
-      color: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400',
       to: '/database',
     },
     {
       label: 'Guruhlar',
       value: counts.groups ?? 0,
       icon: 'fa-user-group',
-      color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400',
       to: '/groups',
     },
     {
       label: "O'quvchilar",
       value: counts.students ?? 0,
       icon: 'fa-graduation-cap',
-      color: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
       to: '/students',
     },
     {
       label: "O'qilgan darslar",
       value: counts.completions ?? 0,
       icon: 'fa-circle-check',
-      color: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
       to: '/results',
     },
     {
       label: 'Premium kurslar',
       value: counts.premium_courses ?? 0,
       icon: 'fa-crown',
-      color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
       to: '/premium',
     },
     {
       label: "O'qituvchilar",
       value: counts.teachers ?? 1,
       icon: 'fa-chalkboard-user',
-      color: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
       to: '/teachers',
     },
     {
       label: 'Filiallar',
       value: counts.branches ?? 1,
       icon: 'fa-building',
-      color: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
       to: '/branches',
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-6xl mx-auto">
       {error && (
         <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3">
           <span>{error}</span>
@@ -152,64 +144,32 @@ const AdminOverview = () => {
         </div>
       )}
 
-      {/* Executive Command Banner */}
-      <div className="relative mt-4 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white p-5 sm:p-6 shadow-xl border border-slate-700/60">
+      <section className="relative mt-4">
         <SnowCap variant="wide" topClass="-top-6 sm:-top-7" />
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold uppercase tracking-wider">
-              <i className="fa-solid fa-shield-halved"></i>
-              <span>Super Admin Boshqaruv Markazi</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Xush kelibsiz, {adminInfo.name}!
-            </h1>
-            <p className="text-sm text-slate-300 max-w-2xl">
-              Bu yerdan o&apos;quvchilar, guruhlar, mavzu bloklari, test natijalari va o&apos;qituvchi hisobini to&apos;liq boshqarasiz.
-            </p>
+        <div className="katak hoshiya [--chap:21px] sm:[--chap:43px] rounded-2xl border border-gray-200 dark:border-gray-700 pl-9 pr-5 py-7 sm:pl-[66px] sm:pr-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Boshqaruv</h1>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{adminInfo.name}</p>
           </div>
-
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleRecalculate}
               disabled={isRecalculating}
-              className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow transition disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition disabled:opacity-60"
             >
               <i className={`fa-solid ${isRecalculating ? 'fa-spinner fa-spin' : 'fa-rotate'}`}></i>
               <span>{isRecalculating ? 'Hisoblanmoqda...' : 'Tizimni sinxronlash'}</span>
             </button>
             <Link
               to="/system"
-              className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/15 transition"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 font-semibold text-sm border border-gray-300 dark:border-gray-600 transition"
             >
-              <i className="fa-solid fa-sliders"></i>
-              <span>O&apos;qituvchi &amp; Tizim</span>
+              <span>Tizim va parollar</span>
             </Link>
           </div>
         </div>
-
-        <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap gap-2">
-          <Link to="/branches" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-building mr-1.5 text-cyan-300"></i>Filiallar ({counts.branches ?? 1})
-          </Link>
-          <Link to="/teachers" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-chalkboard-user mr-1.5 text-violet-300"></i>O&apos;qituvchilar ({counts.teachers ?? 1})
-          </Link>
-          <Link to="/database" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-plus mr-1.5 text-indigo-300"></i>Bloklar va mavzular
-          </Link>
-          <Link to="/groups" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-user-group mr-1.5 text-purple-300"></i>Guruhlar boshqaruvi
-          </Link>
-          <Link to="/students" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-graduation-cap mr-1.5 text-emerald-300"></i>O&apos;quvchilar boshqaruvi
-          </Link>
-          <Link to="/results" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
-            <i className="fa-solid fa-trophy mr-1.5 text-sky-300"></i>Natijalar ({counts.attempts ?? 0} ta urinish)
-          </Link>
-        </div>
-      </div>
+      </section>
 
       {recalcMessage && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
@@ -227,22 +187,18 @@ const AdminOverview = () => {
         </div>
       )}
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-gray-200 dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         {kpiCards.map((card) => (
           <Link
             key={card.label}
             to={card.to}
-            className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition group"
+            className="bg-white dark:bg-gray-800 p-4 sm:p-5 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
           >
-            <div className="flex items-center justify-between mb-3">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-base ${card.color}`}>
-                <i className={`fa-solid ${card.icon}`}></i>
-              </div>
-              <i className="fa-solid fa-arrow-right text-xs text-gray-300 group-hover:text-indigo-500 transition"></i>
-            </div>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">{card.value}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{card.label}</p>
+            <span className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+              <i className={`fa-solid ${card.icon} text-xs`}></i>
+              {card.label}
+            </span>
+            <span className="raqam block mt-1 text-2xl font-bold text-gray-900 dark:text-white">{card.value}</span>
           </Link>
         ))}
       </div>
@@ -278,7 +234,7 @@ const AdminOverview = () => {
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-gray-900 dark:text-white truncate">{teacherInfo.name}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{teacherInfo.email}</p>
-                <p className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-1">
+                <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1">
                   Kirish logini: <code className="bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded">admin</code> yoki email
                 </p>
               </div>
@@ -290,15 +246,15 @@ const AdminOverview = () => {
           <div className="grid grid-cols-3 gap-2 text-center pt-1">
             <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50">
               <p className="text-base font-bold text-gray-900 dark:text-white">{counts.completions ?? 0}</p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">O&apos;qilgan dars</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">O&apos;qilgan dars</p>
             </div>
             <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50">
               <p className="text-base font-bold text-gray-900 dark:text-white">{counts.attempts ?? 0}</p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Topshirilgan test</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Topshirilgan test</p>
             </div>
             <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50">
               <p className="text-base font-bold text-gray-900 dark:text-white">{(counts.total_score ?? 0).toLocaleString()}</p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">Jami XP ball</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Jami XP ball</p>
             </div>
           </div>
         </div>

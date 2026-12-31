@@ -42,8 +42,8 @@ const Database = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">O'quv Bloklari</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Sizning guruhingizga biriktirilgan, bepul yoki sotib olingan premium mavzular ro'yxati.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Mavzular</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Guruhingizga ochilgan va sotib olingan bloklar.</p>
         </div>
         <Link
           to="/premium"
@@ -84,12 +84,12 @@ const Database = () => {
                 <div className="flex items-center justify-between mb-3 gap-2">
                   <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg uppercase ${block.badge_class}`}>{block.badge}</span>
                   {block.access_mode === 'premium' && (
-                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
-                      <i className="fa-solid fa-crown text-[10px]"></i> Premium
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
+                      <i className="fa-solid fa-crown text-xs"></i> Premium
                     </span>
                   )}
                   {block.access_mode === 'free_all' && (
-                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                       Bepul
                     </span>
                   )}

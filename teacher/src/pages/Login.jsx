@@ -11,11 +11,13 @@ const Login = ({ onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleLogin = (e) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
 
     fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
@@ -65,38 +67,33 @@ const Login = ({ onLogin }) => {
       })
       .catch((err) => {
         setError(err.message || 'Xatolik yuz berdi');
-      });
+      })
+      .finally(() => setLoading(false));
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 relative transition-colors duration-200">
+    <div className="min-h-screen katak flex items-center justify-center p-4 relative transition-colors duration-200">
       <div className="fixed top-4 right-4 z-40 flex items-center gap-1 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm rounded-xl shadow-md border border-gray-200 dark:border-gray-700 p-1">
         <SnowToggleButton />
         <AccessibilityTriggerButton />
       </div>
-      <div className="relative z-10 w-full max-w-md pt-6">
-        <div className="relative bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-xl w-full border border-gray-100 dark:border-gray-700">
+      <div className="relative z-10 w-full max-w-sm pt-6">
+        <div className="relative hoshiya [--chap:28px] bg-white dark:bg-gray-800 py-8 pr-6 pl-12 rounded-xl shadow-xl w-full border border-gray-200 dark:border-gray-700">
           <SnowCap variant="card" />
-        <div className="text-center mb-8">
-          <div className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center p-1 bg-white dark:bg-gray-700 shadow-lg shadow-indigo-600/10 border border-gray-100 dark:border-gray-600 mb-4">
-            <img src={logoImg} alt="QEC-School" className="w-full h-full object-contain" />
+        <div className="mb-7">
+          <div className="w-14 h-14 rounded-xl overflow-hidden bg-white border border-gray-200 dark:border-gray-600 mb-5">
+            <img src={logoImg} alt="QEC-School" className="w-full h-full object-contain scale-[2.3]" />
           </div>
-          {IS_ADMIN_PANEL && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-amber-400 uppercase tracking-wider mb-2">
-              <i className="fa-solid fa-shield-halved mr-1.5"></i>
-              Super Admin
-            </span>
-          )}
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             {IS_ADMIN_PANEL ? 'QEC-School Admin' : 'QEC-School ga kirish'}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             {IS_ADMIN_PANEL ? 'Platforma boshqaruv markazi' : "O'qituvchi paneli"}
           </p>
         </div>
 
         {error && (
-          <div className="bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 p-3 rounded-lg text-sm mb-6 text-center border border-red-100 dark:border-red-900">
+          <div role="alert" className="bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 p-3 rounded-lg text-sm mb-5 border border-red-100 dark:border-red-900">
             {error}
           </div>
         )}
@@ -108,6 +105,8 @@ const Login = ({ onLogin }) => {
             </label>
             <input
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
@@ -119,6 +118,7 @@ const Login = ({ onLogin }) => {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Parol</label>
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
@@ -127,14 +127,14 @@ const Login = ({ onLogin }) => {
             />
           </div>
           <button
-            type="submit"
-            className={`w-full py-3 font-semibold rounded-xl shadow-lg transition-all active:scale-[0.98] text-white ${
+            type="submit" disabled={loading}
+            className={`w-full py-3 font-semibold rounded-xl transition active:scale-[0.98] disabled:opacity-70 disabled:cursor-wait text-white ${
               IS_ADMIN_PANEL
-                ? 'bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 shadow-slate-900/20'
-                : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30'
+                ? 'bg-indigo-600 hover:bg-indigo-700'
+                : 'bg-indigo-600 hover:bg-indigo-700'
             }`}
           >
-            Tizimga kirish
+            {loading ? 'Kirilmoqda...' : 'Kirish'}
           </button>
         </form>
         </div>

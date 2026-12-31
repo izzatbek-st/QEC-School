@@ -247,14 +247,14 @@ const AIChatWidget = ({ role = 'teacher' }) => {
           aria-label="QEC AI Yordamchi"
         >
           {/* Header */}
-          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
+          <div className="bg-indigo-700 text-white px-4 py-3 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
                 <i className="fa-solid fa-robot text-base" aria-hidden="true"></i>
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold leading-tight truncate">QEC AI Yordamchi</h3>
-                <p className="text-[11px] text-indigo-100 flex items-center gap-1.5">
+                <p className="text-xs text-indigo-100 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" aria-hidden="true"></span>
                   <span>Bepul AI • Savol bering</span>
                 </p>
@@ -318,7 +318,7 @@ const AIChatWidget = ({ role = 'teacher' }) => {
                           </ReactMarkdown>
                         </div>
                         {msg.id !== 'welcome' && (
-                          <div className="mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-700/70 flex items-center justify-between gap-2 text-[10px] text-gray-400">
+                          <div className="mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-700/70 flex items-center justify-between gap-2 text-xs text-gray-400">
                             <span className="truncate">{msg.provider || 'AI'}</span>
                             <button
                               type="button"

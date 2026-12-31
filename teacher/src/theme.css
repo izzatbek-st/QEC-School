@@ -1,0 +1,106 @@
+/* QEC-School ko'rinishi: katak daftar, ko'k siyoh (logotip rangi), qizil hoshiya.
+   Student va teacher panellarida bir xil fayl. */
+@theme {
+  --font-sans: "Golos Text", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
+
+  --color-indigo-50: #edf4fa;
+  --color-indigo-100: #d8e7f4;
+  --color-indigo-200: #b3d0e8;
+  --color-indigo-300: #86b4d9;
+  --color-indigo-400: #5b9bcd;
+  --color-indigo-500: #2f79b3;
+  --color-indigo-600: #1f639d;
+  --color-indigo-700: #1b4f82;
+  --color-indigo-800: #1b426b;
+  --color-indigo-900: #1a3556;
+  --color-indigo-950: #12243a;
+
+  --color-gray-50: #f4f6f9;
+  --color-gray-100: #e8ecf1;
+  --color-gray-200: #d9dfe7;
+  --color-gray-300: #bfc8d3;
+  --color-gray-400: #667383;
+  --color-gray-500: #566373;
+  --color-gray-600: #44505f;
+  --color-gray-700: #2c3948;
+  --color-gray-800: #18232f;
+  --color-gray-900: #0f1822;
+  --color-gray-950: #0a1119;
+
+  --radius-lg: 0.4375rem;
+  --radius-xl: 0.5625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
+
+  --shadow-sm: 0 1px 2px rgb(18 36 58 / 0.05);
+  --shadow-md: 0 2px 6px rgb(18 36 58 / 0.08);
+  --shadow-lg: 0 6px 16px rgb(18 36 58 / 0.1);
+  --shadow-xl: 0 10px 28px rgb(18 36 58 / 0.14);
+  --shadow-2xl: 0 18px 44px rgb(18 36 58 / 0.2);
+}
+
+.dark {
+  --color-gray-400: #9aa7b6;
+  --color-gray-500: #8997a7;
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--color-gray-200); }
+  .dark *, .dark ::before, .dark ::after { border-color: var(--color-gray-700); }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  h1 { letter-spacing: -0.02em; }
+  table, .raqam { font-variant-numeric: tabular-nums; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-indigo-500); outline-offset: 2px; }
+  ::selection { background: var(--color-indigo-200); color: var(--color-indigo-950); }
+}
+
+/* Katak daftar varag'i. --chap: qizil hoshiyaning chapdan masofasi */
+.katak {
+  --katak: 22px;
+  --chiziq: rgb(47 121 179 / 0.13);
+  background-color: #fff;
+  background-image:
+    linear-gradient(var(--chiziq) 1px, transparent 1px),
+    linear-gradient(90deg, var(--chiziq) 1px, transparent 1px);
+  background-size: var(--katak) var(--katak);
+  background-position: -1px -1px;
+}
+.dark .katak {
+  --chiziq: rgb(134 180 217 / 0.08);
+  background-color: var(--color-gray-800);
+}
+.hoshiya { position: relative; }
+.hoshiya::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: var(--chap, 21px);
+  width: 1px;
+  background: #d9606a;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.menyu-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-lg);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-gray-600);
+  transition: background-color 0.15s, color 0.15s;
+}
+.menyu-link > i:first-child { width: 1.25rem; text-align: center; color: var(--color-gray-400); }
+.menyu-link:hover { background: var(--color-gray-50); color: var(--color-gray-900); }
+.menyu-link.active { background: var(--color-indigo-50); color: var(--color-indigo-700); font-weight: 600; }
+.menyu-link.active > i:first-child { color: var(--color-indigo-600); }
+.dark .menyu-link { color: #c3ccd7; }
+.dark .menyu-link:hover { background: rgb(255 255 255 / 0.05); color: #fff; }
+.dark .menyu-link.active { background: rgb(91 155 205 / 0.18); color: #fff; }
+.dark .menyu-link.active > i:first-child { color: var(--color-indigo-300); }
+@media (pointer: coarse) { .menyu-link { min-height: 2.75rem; } }

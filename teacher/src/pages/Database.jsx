@@ -237,7 +237,7 @@ const Database = () => {
           </button>
           <button 
             onClick={() => setFilter('premium')} 
-            className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition ${filter === 'premium' ? 'bg-amber-500 text-white' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition ${filter === 'premium' ? 'bg-amber-400 text-amber-950' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100'}`}
           >
             <i className="fa-solid fa-crown mr-1"></i>
             Premium ({blocks.filter(b => b.access_mode === 'premium').length})
@@ -264,19 +264,19 @@ const Database = () => {
                     {block.badge || block.category}
                   </span>
                   {block.access_mode === 'premium' && (
-                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
-                      <i className="fa-solid fa-crown text-[10px]"></i>
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1">
+                      <i className="fa-solid fa-crown text-xs"></i>
                       {Number(block.price_uzs || 0).toLocaleString('ru-RU')} so&apos;m
                     </span>
                   )}
                   {block.access_mode === 'free_all' && (
-                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                       Barchaga bepul
                     </span>
                   )}
                   {IS_ADMIN_PANEL && block.branch_name && (
-                    <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
-                      <i className="fa-solid fa-building text-[9px] mr-1"></i>
+                    <span className="px-2 py-0.5 text-xs font-semibold rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300">
+                      <i className="fa-solid fa-building text-xs mr-1"></i>
                       {block.branch_name}
                     </span>
                   )}
@@ -303,12 +303,12 @@ const Database = () => {
               
               <div className="mt-3 flex flex-wrap gap-1">
                 {(block.groups || []).map(g => (
-                  <span key={g.id} className="text-[10px] bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-md font-medium">
+                  <span key={g.id} className="text-xs bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-md font-medium">
                     {g.name}
                   </span>
                 ))}
                 {(!block.groups || block.groups.length === 0) && (
-                  <span className="text-[10px] text-gray-400 italic">
+                  <span className="text-xs text-gray-400 italic">
                     {block.access_mode === 'premium'
                       ? 'Sotib olish orqali ochiladi'
                       : block.access_mode === 'free_all'
@@ -335,7 +335,7 @@ const Database = () => {
                   className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center space-x-1"
                 >
                   <span>Ochish</span>
-                  <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                  <i className="fa-solid fa-arrow-right text-xs"></i>
                 </Link>
               </div>
             </div>
@@ -528,7 +528,7 @@ const Database = () => {
                     onClick={() => setFormData({ ...formData, access_mode: 'premium' })}
                     className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       formData.access_mode === 'premium'
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        ? 'bg-amber-400 text-amber-950 border-amber-500 shadow-sm'
                         : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'
                     }`}
                   >
@@ -555,7 +555,7 @@ const Database = () => {
                       required
                     />
                   </div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+                  <p className="text-xs text-amber-800 dark:text-amber-300/90 leading-relaxed">
                     <i className="fa-solid fa-circle-info mr-1"></i>
                     O&apos;quvchi Admin bilan bog&apos;lanib hisobini to&apos;ldiradi va balansi orqali kursni sotib olgach, blok avtomatik Mavzular bazasiga qo&apos;shiladi.
                   </p>

@@ -251,7 +251,7 @@ const Students = () => {
         </div>
 
         <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm flex items-center space-x-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl">
+          <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl">
             <i className="fa-solid fa-user-group"></i>
           </div>
           <div>
@@ -335,7 +335,7 @@ const Students = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/75 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <tr className="bg-gray-50/75 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-400 ">
                   <th className="py-3.5 px-4">#</th>
                   <th className="py-3.5 px-4">O'quvchi</th>
                   <th className="py-3.5 px-4">Login (Username)</th>
@@ -358,7 +358,7 @@ const Students = () => {
                         </div>
                         <div>
                           <p className="font-semibold text-gray-900 dark:text-white">{st.name}</p>
-                          <p className="text-[11px] text-gray-400 sm:hidden">{st.username}</p>
+                          <p className="text-xs text-gray-400 sm:hidden">{st.username}</p>
                         </div>
                       </div>
                     </td>
@@ -369,13 +369,13 @@ const Students = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="inline-flex items-center text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-lg">
-                        <i className="fa-solid fa-users text-[10px] mr-1.5 opacity-70"></i>
+                        <i className="fa-solid fa-users text-xs mr-1.5 opacity-70"></i>
                         {st.group_name || 'Guruhsiz'}
                       </span>
                       {IS_ADMIN_PANEL && st.branch_name && (
                         <div className="mt-1">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 px-2 py-0.5 rounded">
-                            <i className="fa-solid fa-building text-[9px]"></i>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 px-2 py-0.5 rounded">
+                            <i className="fa-solid fa-building text-xs"></i>
                             {st.branch_name}
                           </span>
                         </div>
@@ -384,14 +384,14 @@ const Students = () => {
                     {IS_ADMIN_PANEL && (
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 text-xs bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg whitespace-nowrap">
-                          <i className="fa-solid fa-wallet text-[10px]"></i>
+                          <i className="fa-solid fa-wallet text-xs"></i>
                           {Number(st.balance_uzs || 0).toLocaleString('ru-RU')} so&apos;m
                         </span>
                       </td>
                     )}
                     <td className="py-3.5 px-4 text-center">
                       <span className="inline-flex items-center font-bold text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-1 rounded-lg">
-                        <i className="fa-solid fa-trophy text-[10px] mr-1"></i>
+                        <i className="fa-solid fa-trophy text-xs mr-1"></i>
                         {st.score || 0} XP
                       </span>
                     </td>
@@ -403,7 +403,7 @@ const Students = () => {
                             className="px-2.5 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 flex items-center justify-center gap-1 text-xs font-semibold transition"
                             title="Hisobga pul qo'shish / boshqarish"
                           >
-                            <i className="fa-solid fa-wallet text-[11px]"></i>
+                            <i className="fa-solid fa-wallet text-xs"></i>
                             <span>+ Balans</span>
                           </button>
                         )}
@@ -700,7 +700,7 @@ const Students = () => {
                       key={preset}
                       type="button"
                       onClick={() => setBalanceForm((prev) => ({ ...prev, amount_uzs: String(preset) }))}
-                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-[11px] font-semibold transition"
+                      className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-gray-700 dark:text-gray-200 text-xs font-semibold transition"
                     >
                       +{preset.toLocaleString('ru-RU')}
                     </button>

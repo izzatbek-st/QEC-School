@@ -10,18 +10,15 @@ const Header = ({ toggleSidebar }) => {
   const { branches, selectedBranchId, setSelectedBranchId } = useBranch();
 
   return (
-    <header className="bg-white dark:bg-gray-800 shadow-sm min-h-16 py-2 flex items-center justify-between px-4 sm:px-6 z-10 transition-colors duration-200">
+    <header className="bg-gray-50 dark:bg-gray-900 min-h-14 py-2 flex items-center justify-between px-4 md:px-8 z-10 transition-colors duration-200">
       <div className="flex items-center space-x-3 sm:space-x-4 min-w-0">
-        <button type="button" onClick={toggleSidebar} aria-label="Menyu" className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 focus:outline-none md:hidden text-xl">
+        <button type="button" onClick={toggleSidebar} aria-label="Menyu" className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 focus:outline-none md:hidden text-xl p-2 -ml-2">
           <i className="fa-solid fa-bars"></i>
         </button>
+        {!IS_ADMIN_PANEL && <span className="md:hidden font-bold text-gray-900 dark:text-white">QEC-School</span>}
         {IS_ADMIN_PANEL && (
           <>
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900 dark:bg-amber-500/20 text-amber-400 dark:text-amber-300 border border-slate-700 dark:border-amber-500/30 shrink-0">
-              <i className="fa-solid fa-shield-halved mr-1.5"></i>
-              SUPER ADMIN
-            </span>
-            <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700 px-2.5 py-1.5 rounded-xl border border-gray-200/80 dark:border-gray-600 min-w-0 max-w-[150px] sm:max-w-xs">
+            <div className="flex items-center gap-1.5 bg-white dark:bg-gray-800 px-2.5 py-2 rounded-xl border border-gray-200/80 dark:border-gray-600 min-w-0 max-w-[150px] sm:max-w-xs">
               <i className="fa-solid fa-building text-indigo-500 dark:text-indigo-400 text-xs shrink-0"></i>
               <select
                 value={selectedBranchId}
@@ -45,7 +42,7 @@ const Header = ({ toggleSidebar }) => {
         <SnowToggleButton />
         <AccessibilityTriggerButton />
         <button type="button" onClick={toggleTheme} aria-label="Yorug' yoki tungi rejim" className="p-2 text-gray-500 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition">
-          <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-xl`}></i>
+          <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'} text-lg`}></i>
         </button>
       </div>
     </header>

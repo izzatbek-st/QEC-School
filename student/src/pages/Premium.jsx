@@ -141,40 +141,25 @@ const Premium = () => {
   return (
     <div className="space-y-6">
       {/* Hero Banner + Live Student Balance */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-amber-950 text-white p-6 sm:p-7 shadow-xl border border-amber-500/20">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
-              <i className="fa-solid fa-crown"></i>
-              <span>Premium Kurslar</span>
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Balans orqali premium kurslar
-            </h1>
-            <p className="text-sm text-indigo-100/80">
-              Hisobingizni to&apos;ldirish uchun Admin bilan bog&apos;lanib to&apos;lov qiling. Balansingiz to&apos;ldirilishi bilan istalgan kursni sotib oling va u darhol{' '}
-              <b>Mavzular bazangizga</b> qo&apos;shiladi.
-            </p>
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div className="max-w-xl">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Premium kurslar</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            Balansni to&apos;ldirish uchun admin bilan bog&apos;laning. Sotib olingan kurs darhol Mavzular bo&apos;limida ochiladi.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4 shrink-0">
+          <div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Balansingiz</p>
+            <p className="raqam text-2xl font-bold text-gray-900 dark:text-white">{formatPrice(balanceUzs)}</p>
           </div>
-
-          <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 shrink-0">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-indigo-200 font-semibold">
-                Sizning hisobingiz (Balans)
-              </p>
-              <p className="text-2xl font-black text-emerald-300 mt-0.5">
-                {formatPrice(balanceUzs)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsTopupModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold shadow transition flex items-center justify-center gap-2"
-            >
-              <i className="fa-solid fa-plus-circle"></i>
-              <span>Balansni to&apos;ldirish</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsTopupModalOpen(true)}
+            className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-sm font-semibold transition active:scale-[0.98]"
+          >
+            Balansni to&apos;ldirish
+          </button>
         </div>
       </div>
 
@@ -237,7 +222,7 @@ const Premium = () => {
                 onClick={() => setFilterCat('all')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                   filterCat === 'all'
-                    ? 'bg-amber-500 text-white'
+                    ? 'bg-amber-400 text-amber-950'
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 }`}
               >
@@ -250,7 +235,7 @@ const Premium = () => {
                   onClick={() => setFilterCat(cat)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                     filterCat === cat
-                      ? 'bg-amber-500 text-white'
+                      ? 'bg-amber-400 text-amber-950'
                       : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                   }`}
                 >
@@ -287,7 +272,7 @@ const Premium = () => {
                           {course.badge || course.category}
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
-                          <i className="fa-solid fa-crown text-[10px]"></i>
+                          <i className="fa-solid fa-crown text-xs"></i>
                           <span>{formatPrice(course.price_uzs)}</span>
                         </span>
                       </div>
@@ -326,7 +311,7 @@ const Premium = () => {
                             setBuyCourse(course);
                             setBuyError('');
                           }}
-                          className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer active:scale-[0.98]"
+                          className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer active:scale-[0.98]"
                         >
                           <i className="fa-solid fa-wallet"></i>
                           <span>Balansdan sotib olish ({formatPrice(course.price_uzs)})</span>
@@ -407,7 +392,7 @@ const Premium = () => {
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 border border-gray-100 dark:border-gray-700">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
                   Xaridni tasdiqlash
                 </span>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">{buyCourse.title}</h3>
@@ -457,7 +442,7 @@ const Premium = () => {
                 type="button"
                 onClick={handleBuyFromBalance}
                 disabled={isBuying}
-                className="flex-1 py-2.5 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl text-sm font-bold shadow-md transition disabled:opacity-60"
+                className="flex-1 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 text-amber-950 rounded-xl text-sm font-bold shadow-md transition disabled:opacity-60"
               >
                 {isBuying ? 'Sotib olinmoqda...' : 'Tasdiqlash va ochish'}
               </button>
@@ -514,7 +499,7 @@ const Premium = () => {
 
               {walletMeta.default_card_number && (
                 <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2">
-                  <p className="text-[11px] text-slate-300">Admin to&apos;lov kartasi:</p>
+                  <p className="text-xs text-slate-300">Admin to&apos;lov kartasi:</p>
                   <div className="flex items-center justify-between gap-2 bg-white/10 px-3 py-2 rounded-xl">
                     <span className="font-mono text-sm font-bold">{walletMeta.default_card_number}</span>
                     <button

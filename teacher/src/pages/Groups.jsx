@@ -294,8 +294,8 @@ const Groups = () => {
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">{group.desc || "Ta'rif kiritilmagan."}</p>
               {IS_ADMIN_PANEL && group.branch_name && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 mb-3">
-                  <i className="fa-solid fa-building text-[9px]"></i>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 mb-3">
+                  <i className="fa-solid fa-building text-xs"></i>
                   {group.branch_name}
                 </span>
               )}
@@ -335,7 +335,7 @@ const Groups = () => {
                   className="px-2.5 py-1 text-xs bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg flex items-center space-x-1.5 transition"
                   title="Guruh nomini va ta'rifini tahrirlash"
                 >
-                  <i className="fa-solid fa-pen text-[10px]"></i>
+                  <i className="fa-solid fa-pen text-xs"></i>
                   <span>Tahrirlash</span>
                 </button>
               </div>

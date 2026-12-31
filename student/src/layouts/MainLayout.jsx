@@ -36,7 +36,7 @@ const MainLayout = ({ onLogout }) => {
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header toggleSidebar={toggleSidebar} />
         
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-gray-900 p-4 md:p-6 transition-colors duration-200">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-gray-900 px-4 pb-24 pt-2 md:px-8 transition-colors duration-200">
           <Suspense fallback={<p className="p-6 text-sm text-gray-500 dark:text-gray-400">Yuklanmoqda...</p>}>
             <Outlet />
           </Suspense>

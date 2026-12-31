@@ -10,6 +10,7 @@ const Home = () => {
     avg_score: 0
   });
   const [profile, setProfile] = useState({ name: "O'qituvchi" });
+  const [attempts, setAttempts] = useState(null);
   
   useEffect(() => {
     apiFetch(`${API_URL}/dashboard`)
@@ -17,92 +18,76 @@ const Home = () => {
       .then(data => setStats(data))
       .catch(console.error);
       
+    apiFetch(`${API_URL}/attempts`)
+      .then(res => (res.ok ? res.json() : []))
+      .then(data => setAttempts(Array.isArray(data) ? data.slice(0, 6) : []))
+      .catch(() => setAttempts([]));
+
     apiFetch(`${API_URL}/settings`)
       .then(res => res.json())
       .then(data => setProfile(data))
       .catch(console.error);
   }, []);
 
+  const cards = [
+    ["O'quvchilar", stats.students, '/students'],
+    ['Guruhlar', stats.groups, '/groups'],
+    ['Mavzu bloklari', stats.blocks, '/database'],
+    ["O'rtacha o'zlashtirish", `${stats.avg_score}%`, '/results'],
+  ];
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Xush kelibsiz, <span id="welcome-name">{profile.name.split(' ')[0]}</span>! 👋</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Bugungi darslar va guruhlaringiz ko'rsatkichlari bilan tanishing.</p>
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <section className="katak hoshiya [--chap:21px] sm:[--chap:43px] rounded-2xl border border-gray-200 dark:border-gray-700 pl-9 pr-5 py-7 sm:pl-[66px] sm:pr-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Salom, {profile.name.split(' ')[0]}!</h1>
+          {stats.branch_name && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{stats.branch_name}</p>}
+        </div>
+        <Link to="/database" className="self-start sm:self-auto inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition active:scale-[0.98]">
+          <i className="fa-solid fa-plus text-sm"></i>
+          <span>Dars yoki test qo&apos;shish</span>
+        </Link>
+      </section>
+
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
+        {cards.map(([label, value, to], i) => (
+          <Link
+            key={to}
+            to={to}
+            className={`p-4 sm:p-5 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition border-gray-200 dark:border-gray-700 ${i % 2 ? 'border-l' : ''} ${i > 1 ? 'border-t lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}
+          >
+            <span className="block text-sm text-gray-500 dark:text-gray-400">{label}</span>
+            <span className="raqam block mt-1 text-2xl font-bold text-gray-900 dark:text-white">{value}</span>
+          </Link>
+        ))}
       </div>
 
-      {/* Statistika grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Mening o'quvchilarim</p>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stats.students}</h3>
-            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full inline-block mt-2">Faol qatnashuv</span>
-          </div>
-          <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl">
-            <i className="fa-solid fa-users"></i>
-          </div>
+      <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="font-bold text-gray-900 dark:text-white">So&apos;nggi test natijalari</h2>
+          <Link to="/results" className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">Hammasi</Link>
         </div>
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Faol guruhlar</p>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stats.groups}</h3>
-            <span className="text-xs font-semibold text-amber-600 bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded-full inline-block mt-2">Darslar</span>
-          </div>
-          <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center text-xl">
-            <i className="fa-solid fa-user-group"></i>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Yaratilgan bloklar</p>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stats.blocks}</h3>
-            <span className="text-xs font-semibold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full inline-block mt-2">Baza moduli</span>
-          </div>
-          <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center text-xl">
-            <i className="fa-solid fa-database"></i>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">O'rtacha o'zlashtirish</p>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stats.avg_score}%</h3>
-            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full inline-block mt-2">Reyting</span>
-          </div>
-          <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-xl">
-            <i className="fa-solid fa-chart-line"></i>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Bugungi Dars Jadvali</h3>
-            <span className="text-xs font-semibold bg-indigo-50 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-full">Tizimda ulanmagan</span>
-          </div>
-          <div className="space-y-3">
-             <p className="text-sm text-gray-500">Tez orada o'quv markazi jadvali shu yerda chiqadi.</p>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Tezkor Amallar</h3>
-          <div className="space-y-3">
-            <Link to="/database" className="w-full flex items-center justify-between p-3 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 rounded-xl font-medium text-sm transition">
-              <span className="flex items-center space-x-2"><i className="fa-solid fa-circle-plus"></i><span>Yangi mavzu bloki yaratish</span></span>
-              <i className="fa-solid fa-arrow-right text-xs"></i>
-            </Link>
-            <Link to="/groups" className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-medium text-sm transition">
-              <span className="flex items-center space-x-2"><i className="fa-solid fa-user-group"></i><span>Guruhlarni boshqarish</span></span>
-              <i className="fa-solid fa-arrow-right text-xs"></i>
-            </Link>
-            <Link to="/results" className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-medium text-sm transition">
-              <span className="flex items-center space-x-2"><i className="fa-solid fa-trophy"></i><span>Natijalar va testlar tarixi</span></span>
-              <i className="fa-solid fa-arrow-right text-xs"></i>
-            </Link>
-          </div>
-        </div>
-      </div>
+        {attempts === null ? (
+          <p className="p-5 text-sm text-gray-500 dark:text-gray-400">Yuklanmoqda...</p>
+        ) : attempts.length === 0 ? (
+          <p className="p-5 text-sm text-gray-500 dark:text-gray-400">Hali hech kim test topshirmagan. O&apos;quvchi topshirishi bilan natijasi shu yerda chiqadi.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+            {attempts.map((att) => (
+              <li key={att.id} className="px-5 py-3 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-medium text-gray-900 dark:text-white truncate">{att.student_name}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{att.topic_title}{att.group_name ? `, ${att.group_name}` : ''}</p>
+                </div>
+                <p className="raqam text-right shrink-0">
+                  <span className={`block font-bold ${att.percentage < 56 ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{att.percentage}%</span>
+                  <span className="block text-xs text-gray-500 dark:text-gray-400">{att.total} tadan {att.correct} ta</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };

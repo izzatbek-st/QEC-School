@@ -293,7 +293,7 @@ const AdminBranches = () => {
                           {branch.name}
                         </h3>
                         {branch.is_default && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                             Asosiy
                           </span>
                         )}
@@ -313,7 +313,7 @@ const AdminBranches = () => {
                     </div>
 
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
                         branch.is_active
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
                           : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
@@ -330,19 +330,19 @@ const AdminBranches = () => {
                   <div className="grid grid-cols-4 gap-2 pt-1 text-center">
                     <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60">
                       <p className="text-sm font-bold text-gray-900 dark:text-white">{c.teachers ?? 0}</p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400">O&apos;qituvchi</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">O&apos;qituvchi</p>
                     </div>
                     <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60">
                       <p className="text-sm font-bold text-gray-900 dark:text-white">{c.groups ?? 0}</p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400">Guruh</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Guruh</p>
                     </div>
                     <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60">
                       <p className="text-sm font-bold text-gray-900 dark:text-white">{c.students ?? 0}</p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400">O&apos;quvchi</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">O&apos;quvchi</p>
                     </div>
                     <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60">
                       <p className="text-sm font-bold text-gray-900 dark:text-white">{c.blocks ?? 0}</p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400">Blok</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Blok</p>
                     </div>
                   </div>
                 </div>
