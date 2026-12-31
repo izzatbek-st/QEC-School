@@ -1,18 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
-import Home from './pages/Home';
-import Database from './pages/Database';
-import Results from './pages/Results';
-import Premium from './pages/Premium';
-import Settings from './pages/Settings';
 import Login from './pages/Login';
-import LessonViewer from './pages/LessonViewer';
 
 import ErrorBoundary from './components/ErrorBoundary';
 import AccessibilityModal from './components/AccessibilityModal';
 import TextMagnifierOverlay from './components/TextMagnifierOverlay';
 import SnowEffect from './components/SnowEffect';
+
+// Sahifalar kerak bo'lganda yuklanadi, birinchi ochilish tezlashadi
+const Home = lazy(() => import('./pages/Home'));
+const Database = lazy(() => import('./pages/Database'));
+const Results = lazy(() => import('./pages/Results'));
+const Premium = lazy(() => import('./pages/Premium'));
+const Settings = lazy(() => import('./pages/Settings'));
+const LessonViewer = lazy(() => import('./pages/LessonViewer'));
 
 const ProtectedRoute = ({ children, user }) => {
   if (!user) {
@@ -69,6 +71,7 @@ function App() {
           <Route path="results" element={<Results />} />
           <Route path="settings" element={<Settings />} />
         </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <AccessibilityModal />
       <TextMagnifierOverlay />

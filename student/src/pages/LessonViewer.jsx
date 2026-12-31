@@ -20,7 +20,11 @@ const LessonViewer = () => {
 
   const fetchTopics = () => {
     return apiFetch(`${API_URL}/blocks/${id}/topics`)
-      .then(res => res.json())
+      .then(async res => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Darslarni yuklab bo'lmadi");
+        return data;
+      })
       .then(data => {
         setTopics(data);
         setLoading(false);

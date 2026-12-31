@@ -111,7 +111,7 @@ const Login = ({ onLogin }) => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
-              placeholder={IS_ADMIN_PANEL ? 'izzatbek' : 'admin'}
+              placeholder="Loginingiz"
               required
             />
           </div>

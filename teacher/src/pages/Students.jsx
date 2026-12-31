@@ -335,7 +335,7 @@ const Students = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/75 dark:bg-gray-750 border-b border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <tr className="bg-gray-50/75 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                   <th className="py-3.5 px-4">#</th>
                   <th className="py-3.5 px-4">O'quvchi</th>
                   <th className="py-3.5 px-4">Login (Username)</th>

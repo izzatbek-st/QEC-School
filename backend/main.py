@@ -6,6 +6,7 @@ import mimetypes
 import os
 import re
 import secrets
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -46,6 +47,10 @@ elif len(secret_key) < 32:
 
 SECRET_KEY = secret_key.encode("utf-8")
 INITIAL_ADMIN_PASSWORD = os.getenv("INITIAL_ADMIN_PASSWORD")
+# Super Admin paroli. Berilsa, faqat hali almashtirilmagan standart parol o'rniga qo'yiladi.
+SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD")
+DEFAULT_SUPERADMIN_PASSWORD = "izzatbek"
+DEFAULT_TEACHER_PASSWORDS = {"admin", "Admin123456!"}
 if production and INITIAL_ADMIN_PASSWORD and len(INITIAL_ADMIN_PASSWORD) < 12:
     import logging
     logging.warning(
@@ -137,18 +142,23 @@ async def serve_upload(file_name: str, request: Request):
             }
         )
 
-    range_match = re.match(r"^bytes=(\d+)-(\d+)?$", range_header.strip())
-    if not range_match:
+    range_match = re.match(r"^bytes=(\d*)-(\d*)$", range_header.strip())
+    if not range_match or range_match.groups() == ("", ""):
         return Response(
             status_code=416,
             headers={"Content-Range": f"bytes */{file_size}"}
         )
 
     start_str, end_str = range_match.groups()
-    start = int(start_str)
-    end = int(end_str) if end_str is not None else file_size - 1
+    if start_str:
+        start = int(start_str)
+        end = min(int(end_str), file_size - 1) if end_str else file_size - 1
+    else:
+        # "bytes=-500" faylning oxirgi 500 baytini bildiradi
+        start = max(0, file_size - int(end_str))
+        end = file_size - 1
 
-    if start >= file_size or end >= file_size or start > end:
+    if start >= file_size or start > end:
         return Response(
             status_code=416,
             headers={"Content-Range": f"bytes */{file_size}"}
@@ -1083,11 +1093,18 @@ def seed_admin_account_if_empty(db: Session):
     if db.query(models.AdminAccount).first() is None:
         default_admin = models.AdminAccount(
             username="izzatbek",
-            password=hash_password("izzatbek"),
+            password=hash_password(SUPERADMIN_PASSWORD or DEFAULT_SUPERADMIN_PASSWORD),
             name="Izzatbek (Super Admin)",
             created_at=datetime.utcnow(),
         )
         db.add(default_admin)
+        db.commit()
+        return
+
+    if SUPERADMIN_PASSWORD:
+        for account in db.query(models.AdminAccount).all():
+            if verify_password(DEFAULT_SUPERADMIN_PASSWORD, account.password)[0]:
+                account.password = hash_password(SUPERADMIN_PASSWORD)
         db.commit()
 
 
@@ -1208,8 +1225,55 @@ def health_check():
 # AUTH ENDPOINTS
 # ========================================
 
+LOGIN_MAX_FAILURES = 8
+LOGIN_WINDOW_SECONDS = 300
+_login_failures: Dict[str, List[float]] = {}
+_login_lock = threading.Lock()
+
+
+def _recent_login_failures(key: str) -> List[float]:
+    now = time.monotonic()
+    recent = [t for t in _login_failures.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
+    if recent:
+        _login_failures[key] = recent
+    else:
+        _login_failures.pop(key, None)
+    return recent
+
+
 @app.post("/api/auth/login")
-def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
+def login(login_data: schemas.LoginRequest, request: Request, db: Session = Depends(get_db)):
+    # Bitta manzildan bitta loginga ketma-ket xato urinishlar cheklanadi
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    address = forwarded or (request.client.host if request.client else "")
+    key = f"{address}|{login_data.username.strip().lower()[:80]}"
+    with _login_lock:
+        if len(_recent_login_failures(key)) >= LOGIN_MAX_FAILURES:
+            raise HTTPException(
+                status_code=429,
+                detail="Juda ko'p xato urinish. 5 daqiqadan keyin qayta urinib ko'ring.",
+            )
+    try:
+        result = _login(login_data, db)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            with _login_lock:
+                if len(_login_failures) > 5000:
+                    for old_key in list(_login_failures):
+                        _recent_login_failures(old_key)
+                _login_failures.setdefault(key, []).append(time.monotonic())
+        raise
+    with _login_lock:
+        _login_failures.pop(key, None)
+
+    # Standart parol bilan kirilgan bo'lsa, panel ogohlantirish ko'rsatadi
+    result["uses_default_password"] = (
+        result["role"] == "admin" and login_data.password == DEFAULT_SUPERADMIN_PASSWORD
+    ) or (result["role"] == "teacher" and login_data.password in DEFAULT_TEACHER_PASSWORDS)
+    return result
+
+
+def _login(login_data: schemas.LoginRequest, db: Session) -> dict:
     clean_username = login_data.username.strip()
     settings = db.query(models.Settings).first()
 
@@ -1231,7 +1295,7 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
     if teacher:
         valid, legacy_password = verify_password(login_data.password, teacher.password)
         if not valid and teacher.is_primary:
-            defaults = {"admin", "Admin123456!"}
+            defaults = set(DEFAULT_TEACHER_PASSWORDS)
             if INITIAL_ADMIN_PASSWORD:
                 defaults.add(INITIAL_ADMIN_PASSWORD)
             if login_data.password in defaults:
@@ -1271,7 +1335,7 @@ def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
     if not teacher and settings and clean_username in {"admin", settings.email}:
         valid, legacy_password = verify_password(login_data.password, settings.password)
         if not valid:
-            defaults = {"admin", "Admin123456!"}
+            defaults = set(DEFAULT_TEACHER_PASSWORDS)
             if INITIAL_ADMIN_PASSWORD:
                 defaults.add(INITIAL_ADMIN_PASSWORD)
             if login_data.password in defaults:
@@ -2083,6 +2147,7 @@ def get_student_dashboard(
         "student": {
             "id": student.id,
             "name": student.name,
+            "username": student.username,
             "initials": student.initials,
             "color": student.color,
             "score": student.score,
@@ -2105,6 +2170,24 @@ def get_student_dashboard(
         },
         "level_info": level_info
     }
+
+@app.put("/api/student/password")
+def update_student_password(
+    payload: schemas.StudentPasswordChange,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="Bu amal faqat o'quvchi uchun")
+    student = db.query(models.Student).filter(models.Student.id == current_user["sub"]).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
+    if not verify_password(payload.current_password, student.password)[0]:
+        raise HTTPException(status_code=400, detail="Amaldagi parol noto'g'ri")
+    student.password = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Parol muvaffaqiyatli yangilandi"}
+
 
 @app.get("/api/student/{student_id}/blocks", response_model=List[schemas.Block])
 def get_student_blocks(
@@ -2187,6 +2270,10 @@ def get_topics_for_block(
         if blocking_topic is not None:
             payload["is_locked"] = True
             payload["locked_reason"] = blocking_reason
+            # Qulflangan darsning matni, videosi va savollari brauzerga yuborilmaydi
+            payload["content"] = None
+            payload["video_url"] = None
+            payload["quiz_data"] = None
         else:
             payload["is_locked"] = False
             payload["locked_reason"] = None

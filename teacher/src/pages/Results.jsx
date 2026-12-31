@@ -52,7 +52,7 @@ const Results = () => {
     setLoading(true);
     try {
       const [attemptsRes, studentsRes, groupsRes] = await Promise.all([
-        apiFetch(`${API_URL}/teacher/attempts`),
+        apiFetch(`${API_URL}/attempts`),
         apiFetch(`${API_URL}/results`),
         apiFetch(`${API_URL}/groups`),
       ]);
@@ -79,7 +79,7 @@ const Results = () => {
   const handleOpenAttempt = async (attemptItem) => {
     setLoadingDetail(true);
     try {
-      const res = await apiFetch(`${API_URL}/teacher/attempts/${attemptItem.id}`);
+      const res = await apiFetch(`${API_URL}/attempts/${attemptItem.id}`);
       if (res.ok) {
         const fullDetail = await res.json();
         setSelectedAttempt(fullDetail);
@@ -103,7 +103,7 @@ const Results = () => {
       return;
     }
     try {
-      const res = await apiFetch(`${API_URL}/teacher/attempts/${attemptItem.id}`, {
+      const res = await apiFetch(`${API_URL}/attempts/${attemptItem.id}`, {
         method: 'DELETE',
       });
       if (res.ok) {

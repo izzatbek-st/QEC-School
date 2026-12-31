@@ -13,6 +13,9 @@ services:
         generateValue: true
       - key: INITIAL_ADMIN_PASSWORD
         value: Admin123456!
+      # Super Admin paroli: qiymatini Render panelida kiriting, bu faylga yozmang
+      - key: SUPERADMIN_PASSWORD
+        sync: false
       - key: DATABASE_URL
         value: sqlite:////data/edumaster.db
       - key: UPLOADS_DIR

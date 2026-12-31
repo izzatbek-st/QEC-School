@@ -1,19 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
-import Home from './pages/Home';
-import Database from './pages/Database';
-import Groups from './pages/Groups';
-import Students from './pages/Students';
-import Results from './pages/Results';
-import Premium from './pages/Premium';
-import Settings from './pages/Settings';
 import Login from './pages/Login';
-import BlockDetails from './pages/BlockDetails';
-import AdminOverview from './pages/AdminOverview';
-import AdminBranches from './pages/AdminBranches';
-import AdminTeachers from './pages/AdminTeachers';
-import AdminSystem from './pages/AdminSystem';
 import { IS_ADMIN_PANEL, AUTH_STORAGE_KEY, EXPECTED_ROLE } from './config/panelMode';
 import { BranchProvider } from './context/BranchContext';
 
@@ -21,6 +9,20 @@ import ErrorBoundary from './components/ErrorBoundary';
 import AccessibilityModal from './components/AccessibilityModal';
 import TextMagnifierOverlay from './components/TextMagnifierOverlay';
 import SnowEffect from './components/SnowEffect';
+
+// Sahifalar kerak bo'lganda yuklanadi, birinchi ochilish tezlashadi
+const Home = lazy(() => import('./pages/Home'));
+const Database = lazy(() => import('./pages/Database'));
+const Groups = lazy(() => import('./pages/Groups'));
+const Students = lazy(() => import('./pages/Students'));
+const Results = lazy(() => import('./pages/Results'));
+const Premium = lazy(() => import('./pages/Premium'));
+const Settings = lazy(() => import('./pages/Settings'));
+const BlockDetails = lazy(() => import('./pages/BlockDetails'));
+const AdminOverview = lazy(() => import('./pages/AdminOverview'));
+const AdminBranches = lazy(() => import('./pages/AdminBranches'));
+const AdminTeachers = lazy(() => import('./pages/AdminTeachers'));
+const AdminSystem = lazy(() => import('./pages/AdminSystem'));
 
 const ProtectedRoute = ({ children, user }) => {
   if (!user) {
@@ -89,6 +91,7 @@ function App() {
           <Route path="system" element={IS_ADMIN_PANEL ? <AdminSystem /> : <Navigate to="/" replace />} />
           <Route path="settings" element={<Settings />} />
         </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <AccessibilityModal />
       <TextMagnifierOverlay />

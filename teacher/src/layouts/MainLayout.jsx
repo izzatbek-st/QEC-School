@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
 import AIChatWidget from '../components/AIChatWidget';
 import { IS_ADMIN_PANEL } from '../config/panelMode';
+import DefaultPasswordNotice from '../components/DefaultPasswordNotice';
 import { useBranch } from '../context/branchStore';
 
 const MainLayout = ({ onLogout }) => {
@@ -40,7 +41,10 @@ const MainLayout = ({ onLogout }) => {
         <Header toggleSidebar={toggleSidebar} />
         
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 dark:bg-gray-900 p-4 md:p-6 transition-colors duration-200 relative">
-          <Outlet key={IS_ADMIN_PANEL ? (selectedBranchId || 'all') : 'teacher'} />
+          <DefaultPasswordNotice />
+          <Suspense fallback={<p className="p-6 text-sm text-gray-500 dark:text-gray-400">Yuklanmoqda...</p>}>
+            <Outlet key={IS_ADMIN_PANEL ? (selectedBranchId || 'all') : 'teacher'} />
+          </Suspense>
         </main>
       </div>
       <AIChatWidget role={IS_ADMIN_PANEL ? 'admin' : 'teacher'} />
