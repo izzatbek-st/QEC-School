@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { API_URL, apiFetch, getStudentId } from '../api';
 import LoadingScreen from '../components/LoadingScreen';
 import SnowCap from '../components/SnowCap';
+import PisaCard from '../components/PisaCard';
 
 const LEVELS = ["Boshlang'ich", 'Izlanuvchi', 'Bilimdon', 'Mutaxassis', 'Grandmaster'];
 
@@ -114,13 +115,13 @@ const Home = () => {
 
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="font-semibold text-gray-900 dark:text-white">{level}-daraja, {levelTitle}</p>
+                <p className="font-semibold text-gray-900 dark:text-white">Unvon: {levelTitle}</p>
                 <p className="raqam text-2xl font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{currentXp} XP</p>
               </div>
               <div
                 className="mt-4 grid grid-cols-5 gap-1"
                 role="img"
-                aria-label={`5 darajadan ${level}-daraja, keyingisigacha ${progressPct}%`}
+                aria-label={`5 unvondan ${level}-unvon, keyingisigacha ${progressPct}%`}
               >
                 {LEVELS.map((title, i) => (
                   <div key={title} className="h-2.5 rounded-sm bg-gray-200 dark:bg-gray-700 overflow-hidden" title={title}>
@@ -133,8 +134,8 @@ const Home = () => {
               </div>
               <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
                 {level >= 5
-                  ? 'Eng yuqori darajadasiz.'
-                  : `«${LEVELS[level]}» darajasigacha yana ${xpNeeded || 0} XP`}
+                  ? 'Eng yuqori unvondasiz.'
+                  : `«${LEVELS[level]}» unvonigacha yana ${xpNeeded || 0} XP`}
               </p>
             </div>
           </div>
@@ -155,6 +156,8 @@ const Home = () => {
           </div>
         ))}
       </dl>
+
+      {data.pisa?.answered > 0 && <PisaCard pisa={data.pisa} />}
 
       <div className="grid lg:grid-cols-2 gap-6 items-start">
         <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5">

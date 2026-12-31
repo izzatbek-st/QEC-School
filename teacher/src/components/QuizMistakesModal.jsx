@@ -235,6 +235,11 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt, onResetAttempt }) => {
                       <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-md">
                         {getTypeLabel(type, q.isMultiSelect)}
                       </span>
+                      {q.level && (
+                        <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md">
+                          PISA {q.level}-daraja
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -254,6 +259,10 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt, onResetAttempt }) => {
                   <h4 className="font-semibold text-gray-900 dark:text-white text-base mb-4 leading-relaxed">
                     <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.question || '') }}></span>
                   </h4>
+
+                  {q.figure && (
+                    <div className="mb-4 max-w-md text-gray-800 dark:text-gray-200" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.figure) }}></div>
+                  )}
 
                   {/* QUESTION TYPE BREAKDOWNS */}
                   {/* 1. SINGLE & MULTIPLE CHOICE */}
@@ -479,6 +488,12 @@ const QuizMistakesModal = ({ isOpen, onClose, attempt, onResetAttempt }) => {
                       <span className="text-xs text-gray-500 block mb-1">O'quvchi yozgan javob:</span>
                       <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap">{studentAnswer || '(Hech narsa yozilmagan)'}</p>
                     </div>
+                  )}
+
+                  {q.explanation && (
+                    <p className="mt-4 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+                      <strong>Yechim:</strong> {q.explanation}
+                    </p>
                   )}
                 </div>
               );

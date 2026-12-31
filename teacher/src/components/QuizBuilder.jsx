@@ -18,6 +18,13 @@ const QUESTION_TYPES = [
   { id: 'essay', label: 'Esse', icon: 'fa-align-left' }
 ];
 
+const PISA_DOMAINS = [
+  ['miqdor', 'Miqdor'],
+  ['boglanish', "O'zgarish va bog'lanish"],
+  ['shakl', 'Fazo va shakl'],
+  ['malumot', "Ma'lumot va ehtimollik"],
+];
+
 const QuizBuilder = ({ quizData, setQuizData }) => {
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -220,6 +227,40 @@ const QuizBuilder = ({ quizData, setQuizData }) => {
             className="w-full px-4 py-3 bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none h-16" 
             required 
           ></textarea>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            PISA darajasi
+            <select
+              value={q.level || ''}
+              onChange={(e) => updateQuestion(q.id, 'level', e.target.value ? Number(e.target.value) : undefined)}
+              className="mt-1 w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm"
+            >
+              <option value="">Hisobga olinmaydi</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}-daraja</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            Matematika yo&apos;nalishi
+            <select
+              value={q.domain || ''}
+              onChange={(e) => updateQuestion(q.id, 'domain', e.target.value || undefined)}
+              className="mt-1 w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm"
+            >
+              <option value="">Tanlanmagan</option>
+              {PISA_DOMAINS.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+            </select>
+          </label>
+          <label className="sm:col-span-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+            Yechim (o&apos;quvchi testni topshirgandan keyin ko&apos;radi)
+            <textarea
+              value={q.explanation || ''}
+              onChange={(e) => updateQuestion(q.id, 'explanation', e.target.value || undefined)}
+              rows={2}
+              className="mt-1 w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600 rounded-xl text-sm"
+            ></textarea>
+          </label>
         </div>
 
         {/* Options based on type */}

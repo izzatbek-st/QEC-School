@@ -20,12 +20,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 
 import models, schemas
 from database import SessionLocal, engine, get_db
 from quizzes import grade_quiz, parse_quiz_data, public_quiz_data
+import pisa
+import pisa_matematika
 from ai_assistant import check_user_rate_limit, generate_ai_reply
 from ai_context import build_platform_knowledge_context
 
@@ -1735,6 +1737,28 @@ def create_block(
     db.refresh(db_block)
     return db_block
 
+@app.post("/api/teacher/courses/pisa-matematika", response_model=schemas.Block)
+def install_pisa_math_course(
+    request: Request,
+    current_user: dict = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    """Tayyor PISA matematika kursini filialga qo'shadi. Guruhlarni o'qituvchi keyin o'zi biriktiradi."""
+    branch_id = _resolve_write_branch_id(current_user, db, request, None)
+    exists = db.query(models.Block).filter(
+        models.Block.branch_id == branch_id, models.Block.title == pisa_matematika.TITLE
+    ).first()
+    if exists:
+        raise HTTPException(status_code=409, detail="Bu kurs allaqachon qo'shilgan")
+    topics = pisa_matematika.build_topics()
+    block = models.Block(**pisa_matematika.BLOCK, branch_id=branch_id, topics=len(topics))
+    block.topics_list = [models.Topic(**topic) for topic in topics]
+    db.add(block)
+    db.commit()
+    db.refresh(block)
+    return block
+
+
 @app.get("/api/teacher/blocks/{block_id}", response_model=schemas.Block)
 def get_block_by_id(
     block_id: int,
@@ -1929,8 +1953,21 @@ def get_all_students(
     if effective_branch_id is not None:
         q = q.filter(models.Student.branch_id == effective_branch_id)
     students = q.order_by(models.Student.id.desc()).all()
+    attempts_by_student = {}
+    attempts = (
+        db.query(models.QuizAttempt)
+        .options(joinedload(models.QuizAttempt.topic))
+        .filter(models.QuizAttempt.results_data.contains('"level"'))
+    )
+    if effective_branch_id is not None:
+        attempts = attempts.join(models.Student, models.QuizAttempt.student_id == models.Student.id).filter(
+            models.Student.branch_id == effective_branch_id
+        )
+    for attempt in attempts.all():
+        attempts_by_student.setdefault(attempt.student_id, []).append(attempt)
     result = []
     for s in students:
+        summary = pisa.summarize(attempts_by_student.get(s.id, []))
         result.append({
             "id": s.id,
             "name": s.name,
@@ -1943,6 +1980,8 @@ def get_all_students(
             "group_name": s.group.name if s.group else "Guruhsiz",
             "branch_id": s.branch_id,
             "branch_name": s.branch.name if s.branch else DEFAULT_BRANCH_NAME,
+            "pisa_level": summary["level"],
+            "pisa_weakest": summary["weakest_title"],
         })
     return result
 
@@ -2168,7 +2207,13 @@ def get_student_dashboard(
             "group_rank": group_rank,
             "total_students": len(global_board),
         },
-        "level_info": level_info
+        "level_info": level_info,
+        "pisa": pisa.summarize(
+            db.query(models.QuizAttempt)
+            .options(joinedload(models.QuizAttempt.topic))
+            .filter(models.QuizAttempt.student_id == student.id)
+            .all()
+        ),
     }
 
 @app.put("/api/student/password")

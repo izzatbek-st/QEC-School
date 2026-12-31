@@ -117,6 +117,25 @@ const Database = () => {
     fetchGroups();
   };
 
+  const hasPisaCourse = blocks.some(
+    (b) => b.title === 'PISA matematika' && (!selectedBranchId || String(b.branch_id) === String(selectedBranchId))
+  );
+
+  const handleInstallPisa = async () => {
+    setIsSaving(true);
+    try {
+      const res = await apiFetch(`${API_URL}/courses/pisa-matematika`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Server xatoligi');
+      setBlocks(prev => [data, ...prev]);
+      openEditModal(data); // endi guruhlarni tanlash kerak
+    } catch (err) {
+      alert("Kursni qo'shib bo'lmadi: " + err.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const toggleGroupSelection = (id) => {
     setSelectedGroupIds(prev => 
       prev.includes(id) ? prev.filter(gId => gId !== id) : [...prev, id]
@@ -209,13 +228,24 @@ const Database = () => {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Mavzu Bloklari Bazasi</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">O'quv dasturi uchun yangi mavzu bloklarini yarating, tahrirlang va boshqaring.</p>
         </div>
-        <button 
-          onClick={openCreateModal} 
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition flex items-center space-x-2"
-        >
-          <i className="fa-solid fa-plus"></i>
-          <span>Yangi blok yaratish</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {!hasPisaCourse && (
+            <button
+              onClick={handleInstallPisa}
+              disabled={isSaving}
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold border border-indigo-600 dark:border-indigo-400 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-60 transition"
+            >
+              PISA matematika kursini qo&apos;shish
+            </button>
+          )}
+          <button 
+            onClick={openCreateModal} 
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition flex items-center space-x-2"
+          >
+            <i className="fa-solid fa-plus"></i>
+            <span>Yangi blok yaratish</span>
+          </button>
+        </div>
       </div>
 
       <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-wrap gap-4 items-center justify-between">

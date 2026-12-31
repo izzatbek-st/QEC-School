@@ -86,6 +86,8 @@ class Student(StudentBase):
 class StudentDetail(StudentBase):
     id: int
     group_id: int
+    pisa_level: Optional[int] = None
+    pisa_weakest: Optional[str] = None
     group_name: Optional[str] = None
     balance_uzs: int = 0
     branch_id: Optional[int] = None

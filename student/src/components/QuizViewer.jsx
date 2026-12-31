@@ -338,7 +338,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                 {/* QUESTION HEADER WITH STATUS */}
                 <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                   <span className="text-xs font-bold text-gray-400 ">
-                    Savol #{qIndex + 1}
+                    Savol #{qIndex + 1}{q.level ? `, ${q.level}-daraja` : ''}
                   </span>
                   {showResult && (
                     isCorrect ? (
@@ -353,9 +353,13 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                   )}
                 </div>
 
-                <h4 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base flex items-start gap-2 mb-3 sm:mb-4 leading-relaxed break-words">
+                <h4 className="font-semibold text-gray-900 dark:text-white text-sm sm:text-base flex items-start gap-2 mb-3 sm:mb-4 leading-relaxed break-words">
                   <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.question || '') }}></span>
                 </h4>
+
+                {q.figure && (
+                  <div className="mb-4 max-w-md text-gray-800 dark:text-gray-200" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(q.figure) }}></div>
+                )}
 
                 {/* 1. SINGLE & MULTIPLE CHOICE */}
                 {(type === 'single_choice' || type === 'multiple_choice') && (
@@ -491,6 +495,7 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                   <div className="space-y-3">
                     <input
                       type={type === 'numeric' ? 'number' : 'text'}
+                      step="any"
                       disabled={showResult}
                       placeholder="Javobingizni yozing..."
                       value={ans || ''}
@@ -687,6 +692,12 @@ const QuizViewer = ({ qDataList, topicId, initialAttempt = null, isCompleted = f
                       );
                     })}
                   </div>
+                )}
+
+                {showResult && q.explanation && (
+                  <p className="mt-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+                    <strong>Yechim:</strong> {q.explanation}
+                  </p>
                 )}
               </div>
             );

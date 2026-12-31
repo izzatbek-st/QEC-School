@@ -137,6 +137,7 @@ def public_quiz_data(
 
     for index, question in enumerate(public_questions):
         question_type = question["type"]
+        question.pop("explanation", None)  # yechim faqat topshirgandan keyin ko'rinadi
         if question_type in {"single_choice", "multiple_choice"}:
             for option in question.get("options", []):
                 option.pop("isCorrect", None)
@@ -232,7 +233,7 @@ def grade_question(
 
     if question_type == "numeric":
         try:
-            submitted = float(answer)
+            submitted = float(str(answer).strip().replace(" ", "").replace(",", "."))
             expected = float(question.get("correct_answer"))
             tolerance = float(question.get("tolerance", 0))
             return abs(submitted - expected) <= tolerance

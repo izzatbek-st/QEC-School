@@ -124,7 +124,7 @@ const Students = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Tahrirlashda xatolik");
 
-      setStudents(students.map(s => s.id === data.id ? data : s));
+      setStudents(students.map(s => s.id === data.id ? { ...data, pisa_level: s.pisa_level, pisa_weakest: s.pisa_weakest } : s));
       setIsEditModalOpen(false);
       setEditingStudent(null);
       alert(`"${name}" ma'lumotlari muvaffaqiyatli yangilandi!`);
@@ -212,6 +212,7 @@ const Students = () => {
     })
     .sort((a, b) => {
       if (sortBy === 'score') return (b.score || 0) - (a.score || 0);
+      if (sortBy === 'pisa') return (b.pisa_level ?? -1) - (a.pisa_level ?? -1);
       if (sortBy === 'recent') return b.id - a.id;
       return (a.name || '').localeCompare(b.name || '');
     });
@@ -312,6 +313,7 @@ const Students = () => {
             >
               <option value="name">Alifbo bo'yicha (A-Z)</option>
               <option value="score">Eng yuqori ball bo'yicha</option>
+              <option value="pisa">PISA darajasi bo'yicha</option>
               <option value="recent">Eng oxirgi qo'shilganlar</option>
             </select>
           </div>
@@ -341,6 +343,7 @@ const Students = () => {
                   <th className="py-3.5 px-4">Login (Username)</th>
                   <th className="py-3.5 px-4">Guruhi</th>
                   {IS_ADMIN_PANEL && <th className="py-3.5 px-4">Hisob (Balans)</th>}
+                  <th className="py-3.5 px-4">PISA (matematika)</th>
                   <th className="py-3.5 px-4 text-center">Ball (XP)</th>
                   <th className="py-3.5 px-4 text-right">Amallar</th>
                 </tr>
@@ -389,6 +392,20 @@ const Students = () => {
                         </span>
                       </td>
                     )}
+                    <td className="py-3.5 px-4">
+                      {st.pisa_level == null ? (
+                        <span className="text-xs text-gray-500 dark:text-gray-400">Hali test yo&apos;q</span>
+                      ) : (
+                        <>
+                          <p className="font-semibold text-gray-900 dark:text-white whitespace-nowrap">
+                            {st.pisa_level === 0 ? '1-darajagacha' : `${st.pisa_level}-daraja`}
+                          </p>
+                          {st.pisa_weakest && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400">Mashq kerak: {st.pisa_weakest}</p>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="py-3.5 px-4 text-center">
                       <span className="inline-flex items-center font-bold text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-1 rounded-lg">
                         <i className="fa-solid fa-trophy text-xs mr-1"></i>

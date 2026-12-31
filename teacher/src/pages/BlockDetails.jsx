@@ -652,7 +652,7 @@ const BlockDetails = () => {
                           <div key={q.id || qIndex} className="bg-gray-50 dark:bg-gray-900/30 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                             <div className="flex items-start justify-between gap-2 mb-2">
                               <p className="font-semibold text-gray-800 dark:text-gray-200 text-[15px]">
-                                {qIndex + 1}. {q.question || topic.title || 'Savol'}
+                                {qIndex + 1}. <span dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(q.question || topic.title || 'Savol') }}></span>
                               </p>
                               <span className="text-xs font-medium px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 shrink-0">
                                 {type === 'multiple_choice' ? "Ko'p variantli" :
@@ -667,6 +667,10 @@ const BlockDetails = () => {
                                  "Bir variantli test"}
                               </span>
                             </div>
+
+                            {q.figure && (
+                              <div className="my-3 max-w-md text-gray-800 dark:text-gray-200" dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(q.figure) }}></div>
+                            )}
 
                             {/* Options for single/multiple choice */}
                             {options.length > 0 && (
